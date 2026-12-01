@@ -5,17 +5,40 @@
 
 > 종목은 머신 파티의 방식(지뢰밭, 저격수 대 주자, 벽 통과, 붕괴 발판 등)을 참고했지만 이름·맵·연출은 모두 새로 만들었습니다.
 
-## 실행
+## 플레이 방법
+
+### 1) 바로 하기 — GitHub Pages (서버 없음, P2P)
+
+**https://hnr09.github.io/party_game/** 에 접속해서 방 코드를 입력하고, 대기실의 **초대 링크 복사** 버튼으로 받은 링크를 친구에게 보내면 됩니다.
+
+- 방을 처음 만든 사람의 브라우저가 서버 역할을 합니다(WebRTC P2P, PeerJS). **방장이 탭을 닫으면 방이 끝납니다.**
+- 회사나 학교 망, 일부 모바일 데이터망에서는 P2P 연결이 막힐 수 있습니다.
+- GitHub Pages 설정은 Settings → Pages → Branch: `main` / `(root)` 입니다.
+
+### 2) 안정적으로 하기 — 서버 방식
 
 ```bash
 npm install
 npm start
 ```
 
-브라우저에서 `http://localhost:3000` 을 열고 **같은 방 코드**를 입력한 사람끼리 함께 플레이합니다. 먼저 들어온 사람이 방장이고, 방장이 라운드 수를 정한 뒤 시작합니다.
+`http://localhost:3000` 으로 접속합니다. 다른 사람과 하려면 서버를 인터넷에 올리면 됩니다.
 
-- 다른 사람과 하려면 서버를 인터넷에 올려야 합니다. WebSocket을 지원하는 Node 호스팅(Render, Railway, Fly.io 등)에 그대로 배포하면 되고, `PORT` 환경변수를 따릅니다.
-- 종목 하나만 바로 연습: `http://localhost:3000/?auto=1&event=sniper` (`event`에 종목 id)
+- **Render**: 이 저장소에 `render.yaml`이 있어서 New → Blueprint → 저장소 선택만 하면 됩니다. 무료 요금제는 잠들어 있다가 첫 접속 때 깨어나는 데 30초쯤 걸립니다.
+- 서버를 올린 뒤 `js/config.js`의 `SERVER_URL`에 주소(예: `wss://party-game.onrender.com`)를 넣으면, **GitHub Pages 링크로 들어온 사람도 그 서버로 접속**합니다.
+- 서버 주소로 직접 접속해도 게임이 열립니다.
+
+| | 서버 | P2P |
+|---|---|---|
+| 준비 | 서버 호스팅 필요 | 필요 없음 |
+| 방장이 나가면 | 방장만 바뀌고 계속 진행 | 방이 끝남 |
+| 접속 안정성 | 높음 | 일부 네트워크에서 실패 |
+
+### 연습·테스트용 주소 옵션
+
+- `?auto=1&event=sniper` : 바로 입장해서 해당 종목 시작 (`event`에 종목 id)
+- `?server=wss://...` : 특정 서버로 접속 / `?p2p=1` : 강제로 P2P
+- `?peerhost=...&peerport=...` : 직접 띄운 PeerJS 시그널링 서버 사용
 - 혼자서도 됩니다. 저격수나 통제자 역할에 필요한 인원이 부족하면 BOT이 그 역할을 맡습니다.
 
 ## 조작
@@ -75,21 +98,27 @@ npm start
 ## 구조
 
 ```
-server.js              정적 파일 + WebSocket 방/라운드 관리 (서버가 시간·생존 판정 집계)
-shared/events.js       종목 메타데이터, 시드 난수 (서버/클라이언트 공용)
-public/js/main.js      네트워크, 라운드 흐름, HUD, 메인 루프
-public/js/world.js     렌더러, 재질, 조명, 충돌 박스
-public/js/player.js    입력, 이동/충돌, 카메라
-public/js/avatar.js    스킨드 모델, 모션, 신체 절단
-public/js/gore.js      피 분사, 핏자국, 신체 조각
-public/js/touch.js     모바일 조이스틱/버튼
-public/js/events/*.js  20개 종목 (+ 대기실)
-public/models/         mannequin.glb (CC0)
+index.html, style.css  게임 페이지 (GitHub Pages가 그대로 배포)
+js/config.js           게임 서버 주소 (비우면 P2P)
+js/net.js              접속 계층: 서버(WebSocket) 또는 P2P(PeerJS)
+js/main.js             라운드 흐름, HUD, 메인 루프
+js/world.js            렌더러, 재질, 조명, 충돌 박스
+js/player.js           입력, 이동/충돌, 카메라
+js/avatar.js           스킨드 모델, 모션, 신체 절단
+js/gore.js             피 분사, 핏자국, 신체 조각
+js/touch.js            모바일 조이스틱/버튼
+js/events/*.js         20개 종목 (+ 대기실)
+shared/room.js         방/라운드 진행 로직 (Node 서버와 P2P 방장 브라우저가 같이 씀)
+shared/events.js       종목 메타데이터, 시드 난수
+server.js              Node 서버: 정적 파일 + WebSocket
+models/                mannequin.glb (CC0)
+vendor/                three.js, PeerJS (MIT) — 빌드 없이 그대로 동작하도록 포함
 ```
 
 함정 패턴은 라운드마다 서버가 주는 시드와 서버 시각으로 모든 클라이언트에서 똑같이 계산하기 때문에, 패턴 자체를 네트워크로 보낼 필요가 없습니다. 플레이어 위치는 초당 15회 동기화하고, 저격·함정 작동·지뢰 폭발 같은 이벤트는 서버가 중계합니다.
 
 ## 라이선스 / 크레딧
 
-- 인체 모델과 애니메이션: [Quaternius — Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html), CC0 1.0 (`public/models/LICENSE-Quaternius-UAL.txt`)
+- 인체 모델과 애니메이션: [Quaternius — Universal Animation Library](https://quaternius.com/packs/universalanimationlibrary.html), CC0 1.0 (`models/LICENSE-Quaternius-UAL.txt`)
 - 렌더링: [three.js](https://threejs.org) (MIT)
+- P2P 접속: [PeerJS](https://peerjs.com) (MIT)

@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>폐기 구역 — 생존 파티</title>
-  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="style.css">
   <script type="importmap">
-    { "imports": { "three": "/vendor/three/three.module.js", "three/addons/": "/vendor/three-addons/" } }
+    { "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three-addons/" } }
   </script>
 </head>
 <body>
@@ -22,7 +22,7 @@
     <label>이름 <input id="name" maxlength="14" autocomplete="off"></label>
     <label>방 코드 <input id="room" maxlength="8" autocomplete="off"></label>
     <button id="joinBtn">입장</button>
-    <p class="hint">같은 방 코드를 입력한 사람끼리 최대 8명까지 함께 플레이합니다.</p>
+    <p class="hint">같은 방 코드를 입력한 사람끼리 최대 8명까지 함께 플레이합니다. 링크(방 코드 포함)를 친구에게 보내면 됩니다. 방을 처음 만든 사람의 브라우저가 서버 역할을 하므로, 방장은 탭을 닫지 마세요.</p>
   </section>
 
   <!-- 로비 -->
@@ -43,6 +43,7 @@
     </div>
     <p id="waitHost" class="hint">방장이 시작하기를 기다리는 중…</p>
     <p class="hint">대기실 안에서도 걸어다닐 수 있습니다. 화면을 클릭하면 마우스가 잠깁니다.</p>
+    <button id="inviteBtn" class="small">초대 링크 복사</button>
     <button id="lobbyToggle" class="small">패널 숨기기 (Tab)</button>
   </section>
 
@@ -83,6 +84,7 @@
     </div>
   </div>
 
-  <script type="module" src="/js/main.js"></script>
+  <script src="vendor/peerjs/peerjs.min.js"></script>
+  <script type="module" src="js/main.js"></script>
 </body>
 </html>

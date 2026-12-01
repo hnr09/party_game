@@ -1,5 +1,6 @@
 import * as THREE from 'three';
-import { EVENTS, EVENT_BY_ID, mulberry32 } from '/shared/events.js';
+import { EVENTS, EVENT_BY_ID, mulberry32 } from '../shared/events.js';
+import { openConnection } from './net.js';
 import { World } from './world.js';
 import { Input, LocalPlayer, CameraRig } from './player.js';
 import { Avatar, loadAvatarAssets } from './avatar.js';
@@ -29,21 +30,26 @@ const S = {
   spectate: false, followIdx: 0, myColor: '#999', myName: '',
 };
 window.__S = S; // 디버그용
+S.sendRaw = (m) => send(m);
 
 /* ---------------- 네트워크 ---------------- */
-function connect(name, room) {
-  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-  const ws = new WebSocket(`${proto}://${location.host}`);
-  S.ws = ws;
-  ws.onopen = () => {
-    ws.send(JSON.stringify({ t: 'join', name, room }));
-    const ping = () => ws.readyState === 1 && ws.send(JSON.stringify({ t: 'ping', c: performance.now() }));
+async function connect(name, room) {
+  const btn = $('#joinBtn'); btn.disabled = true;
+  const status = (t) => { btn.textContent = t; };
+  try {
+    S.net = await openConnection({
+      name, room, onMessage,
+      onClose: (why) => center(why, 999),
+      onStatus: status,
+    });
+    const ping = () => S.net.send({ t: 'ping', c: performance.now() });
     ping(); setInterval(ping, 3000);
-  };
-  ws.onmessage = (e) => onMessage(JSON.parse(e.data));
-  ws.onclose = () => { center('연결이 끊어졌습니다', 999); };
+  } catch (e) {
+    alert(`${e.message}\n네트워크(방화벽/회사망)에 따라 P2P 접속이 막힐 수 있습니다.`);
+    btn.disabled = false; btn.textContent = '입장';
+  }
 }
-function send(msg) { if (S.ws?.readyState === 1) S.ws.send(JSON.stringify(msg)); }
+function send(msg) { S.net?.send(msg); }
 const serverNow = () => Date.now() + S.clockOffset;
 
 let bestRtt = Infinity;
@@ -366,6 +372,11 @@ $('#startBtn').onclick = () => {
   initAudio();
   const single = $('#single').value;
   send({ t: 'start', rounds: single ? 1 : Number($('#rounds').value), events: single ? [single] : null });
+};
+$('#inviteBtn').onclick = async () => {
+  const url = `${location.origin}${location.pathname}?room=${S.room}`;
+  try { await navigator.clipboard.writeText(url); $('#inviteBtn').textContent = '복사됨!'; } catch { prompt('이 링크를 보내세요', url); }
+  setTimeout(() => { $('#inviteBtn').textContent = '초대 링크 복사'; }, 1500);
 };
 $('#lobbyToggle').onclick = () => $('#lobby').classList.add('hidden');
 $('#menuBtn').onclick = () => { if (S.phase !== 'join') $('#lobby').classList.toggle('hidden'); };
