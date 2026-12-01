@@ -187,7 +187,7 @@ export class LocalPlayer {
 // 자유 시점 카메라: 3인칭 궤도 / 1인칭 / 관전 자유비행 / 다른 플레이어 따라가기
 export class CameraRig {
   constructor(camera) {
-    this.cam = camera; this.yaw = Math.PI; this.pitch = -0.2; this.dist = 4.2; this.mode = 'third';
+    this.cam = camera; this.yaw = Math.PI; this.pitch = -0.6; this.dist = 7.5; this.mode = 'third';
     this.freePos = new THREE.Vector3(0, 6, -6); this.followIdx = 0; this.zoom = false; this.forceFirst = false;
     this.ray = new THREE.Ray();
   }
@@ -202,7 +202,9 @@ export class CameraRig {
     if (input.down('ArrowDown')) ky += 1;
     this.yaw -= kx * 2.4 * dt * k; this.pitch -= ky * 1.6 * dt * k;
     this.yaw -= input.lookX || 0; this.pitch -= input.lookY || 0; input.lookX = input.lookY = 0;
-    this.pitch = THREE.MathUtils.clamp(this.pitch, -1.5, 1.5);
+    // 기본 3인칭은 위에서 내려다보는 각도 범위로 제한, 1인칭/자유시점은 자유롭게
+    const thirdView = this.mode !== 'free' && !this.forceFirst;
+    this.pitch = thirdView ? THREE.MathUtils.clamp(this.pitch, -1.25, -0.2) : THREE.MathUtils.clamp(this.pitch, -1.5, 1.5);
   }
   dir() {
     return new THREE.Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
@@ -234,7 +236,7 @@ export class CameraRig {
         if (!c.enabled || c.box.containsPoint(focus)) continue;
         if (this.ray.intersectBox(c.box, hit)) { const dd = hit.distanceTo(focus) - 0.25; if (dd < maxD) maxD = Math.max(0.3, dd); }
       }
-      this.cam.position.copy(focus).addScaledVector(d, -maxD).add(new THREE.Vector3(0, 0.25, 0));
+      this.cam.position.copy(focus).addScaledVector(d, -maxD);
     }
     this.cam.lookAt(this.cam.position.clone().add(d));
     this.freePos.copy(this.cam.position);

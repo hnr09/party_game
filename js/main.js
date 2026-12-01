@@ -171,7 +171,7 @@ function loadMap(module, m) {
   local.special = !!S.ctx.role;
   const sp = module.spawn(S.ctx, S.ctx.index, S.ctx.count);
   local.pos.set(...sp.pos);
-  rig.yaw = sp.yaw ?? 0; rig.pitch = -0.15; rig.mode = 'third'; rig.forceFirst = false; rig.zoom = false;
+  rig.yaw = sp.yaw ?? 0; rig.pitch = -0.6; rig.mode = 'third'; rig.forceFirst = false; rig.zoom = false;
   S.spectate = false;
   for (const r of S.remotes.values()) { r.alive = true; r.seen = false; }
 }
@@ -305,10 +305,11 @@ function frame() {
     if (!meterTouched) $('#meter').classList.add('hidden');
 
     // 카메라 포커스
-    let focus = local.head;
+    // 3인칭은 가슴 높이를 중심으로 내려다본다, 1인칭은 눈높이
+    let focus = rig.forceFirst ? local.head : local.pos.clone().add(new THREE.Vector3(0, local.height * 0.62, 0));
     if (S.spectate && rig.mode !== 'free') {
       const list = ctx.aliveRemotes();
-      if (list.length) { const r = list[S.followIdx % list.length]; focus = r.pos.clone().add(new THREE.Vector3(0, 1.6, 0)); }
+      if (list.length) { const r = list[S.followIdx % list.length]; focus = r.pos.clone().add(new THREE.Vector3(0, 1.1, 0)); }
       else focus = local.head;
     }
     rig.update(dt, input, focus, world);
