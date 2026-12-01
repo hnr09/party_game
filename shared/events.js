@@ -1,0 +1,66 @@
+// 서버와 클라이언트가 함께 쓰는 종목 메타데이터.
+// mode: 'survive' = 시간이 끝날 때 살아 있으면 성공, 'reach' = 목표 지점에 도달하면 성공
+// role: 'sniper' | 'warden' = 한 명이 특수 역할(부족하면 BOT)
+
+export const EVENTS = [
+  { id: 'minefield',   name: '지뢰 회랑',     mode: 'reach',   duration: 100,
+    desc: '탐지기 신호음을 들으며 지뢰밭을 건너라. 한 번 밟으면 다리를 잃고 기어가야 한다. 뒤에서 분쇄기가 다가온다.' },
+  { id: 'sniper',      name: '감시탑',        mode: 'reach',   duration: 85, role: 'sniper',
+    desc: '한 명은 초소의 저격수. 나머지는 엄폐물을 타고 초소 아래를 지나 지하 통로까지 도달하라.' },
+  { id: 'debris',      name: '부유 잔해',     mode: 'survive', duration: 60,
+    desc: '밟은 잔해는 잠시 후 무너진다. 끝까지 발 디딜 곳을 찾아라.' },
+  { id: 'wrongway',    name: '역행 컨베이어', mode: 'survive', duration: 60,
+    desc: '컨베이어가 분쇄기 쪽으로 흐른다. 화물을 피하며 계속 거슬러 올라가라. (Shift 질주)' },
+  { id: 'footing',     name: '흔들리는 발판', mode: 'survive', duration: 60,
+    desc: '붉게 깜빡이는 발판은 곧 떨어진다. 안전한 칸으로 옮겨라.' },
+  { id: 'tunnel',      name: '환기 터널',     mode: 'reach',   duration: 80,
+    desc: '레이저 차단막을 통과하라. 낮은 빔은 점프, 높은 빔은 웅크리기(C), 전면 빔은 꺼질 때까지 기다려라.' },
+  { id: 'rebound',     name: '도탄 구역',     mode: 'survive', duration: 60,
+    desc: '중앙 포탑이 벽에 튕기는 탄을 쏜다. 점프와 이동으로 피하라.' },
+  { id: 'press',       name: '유압 프레스',   mode: 'survive', duration: 60,
+    desc: '경고등이 켜진 칸에는 프레스가 내려온다. 밑에 있지 마라.' },
+  { id: 'filter',      name: '필터',          mode: 'survive', duration: 70,
+    desc: '구멍 뚫린 벽이 밀려온다. 구멍 모양에 몸을 맞춰라. 낮은 구멍은 웅크려야 한다.' },
+  { id: 'spine',       name: '척추 분쇄기',   mode: 'survive', duration: 65,
+    desc: '천장이 내려온다. 노란 경고 = 웅크리기, 붉은 경고 = 바닥 홈으로 숨어라.' },
+  { id: 'gas',         name: '가스 배출',     mode: 'survive', duration: 70,
+    desc: '독가스가 차오른다. 높은 곳으로 올라가라. 가스 속에서는 숨이 오래가지 않는다.' },
+  { id: 'warden',      name: '내부자',        mode: 'reach',   duration: 75, role: 'warden',
+    desc: '누군가 통제실에서 함정을 조작한다. 통로를 건너 출구로 가라. 통제자는 1~6 키로 구역 함정을 작동한다.' },
+  { id: 'redlight',    name: '감시자',        mode: 'reach',   duration: 80,
+    desc: '감시자의 눈이 붉게 빛날 때 움직이면 사살된다. 초록일 때만 전진하라.' },
+  { id: 'assembly',    name: '조립 라인',     mode: 'survive', duration: 70,
+    desc: '화면의 부품 기호와 같은 발판 위에 서 있어라. 나머지 발판엔 전류가 흐른다.' },
+  { id: 'memory',      name: '기억 격자',     mode: 'survive', duration: 70,
+    desc: '잠깐 밝혀지는 칸을 기억하라. 불이 꺼지면 나머지 칸은 모두 떨어진다.' },
+  { id: 'searchlight', name: '탐조등',        mode: 'reach',   duration: 85,
+    desc: '탐조등 빛에 잡히면 사격당한다. 엄폐물 그림자를 따라 철문까지 가라.' },
+  { id: 'collapse',    name: '천장 붕괴',     mode: 'survive', duration: 60,
+    desc: '바닥의 붉은 그림자는 낙하 지점이다. 무너지는 천장을 피하라.' },
+  { id: 'sweeper',     name: '회전 쇄골기',   mode: 'survive', duration: 60,
+    desc: '회전하는 팔을 넘어라. 낮은 팔은 점프, 높은 팔은 웅크리기.' },
+  { id: 'incinerator', name: '소각로',        mode: 'survive', duration: 60,
+    desc: '격자 바닥이 달아오르면 곧 화염이 치솟는다. 식은 칸을 찾아라.' },
+  { id: 'electric',    name: '누전 수조',     mode: 'survive', duration: 65,
+    desc: '물이 깜빡이면 곧 전류가 흐른다. 떠다니는 절연판 위로 올라가라.' },
+];
+
+export const EVENT_BY_ID = Object.fromEntries(EVENTS.map((e) => [e.id, e]));
+
+export const MAX_PLAYERS = 8;
+
+export const PLAYER_COLORS = [
+  '#b3392f', '#3c6e9e', '#c9a13b', '#4f8a4a', '#8e4fa0', '#c46a2b', '#3e9a96', '#9a9a9a',
+];
+
+// 결정적(seeded) 난수 — 서버/클라이언트 모두 같은 결과를 만든다.
+export function mulberry32(seed) {
+  let a = seed >>> 0;
+  return function () {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}

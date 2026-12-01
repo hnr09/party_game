@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>폐기 구역 — 생존 파티</title>
+  <link rel="stylesheet" href="/style.css">
+  <script type="importmap">
+    { "imports": { "three": "/vendor/three/three.module.js", "three/addons/": "/vendor/three-addons/" } }
+  </script>
+</head>
+<body>
+  <div id="game"></div>
+  <canvas id="grain"></canvas>
+  <div id="vignette"></div>
+  <div id="bloodflash"></div>
+
+  <!-- 접속 화면 -->
+  <section id="join" class="panel">
+    <h1>폐기 구역</h1>
+    <p class="sub">스무 개의 처형장. 살아서 나가는 자만 점수를 얻는다.</p>
+    <label>이름 <input id="name" maxlength="14" autocomplete="off"></label>
+    <label>방 코드 <input id="room" maxlength="8" autocomplete="off"></label>
+    <button id="joinBtn">입장</button>
+    <p class="hint">같은 방 코드를 입력한 사람끼리 최대 8명까지 함께 플레이합니다.</p>
+  </section>
+
+  <!-- 로비 -->
+  <section id="lobby" class="panel hidden">
+    <h2>대기실 <span id="roomCode"></span></h2>
+    <ul id="plist"></ul>
+    <div id="hostCtl" class="hidden">
+      <label>라운드 수
+        <select id="rounds">
+          <option value="5">5</option><option value="8" selected>8</option>
+          <option value="12">12</option><option value="20">20 (전 종목)</option>
+        </select>
+      </label>
+      <label>종목 하나만 연습
+        <select id="single"><option value="">— 무작위 —</option></select>
+      </label>
+      <button id="startBtn">처형 시작</button>
+    </div>
+    <p id="waitHost" class="hint">방장이 시작하기를 기다리는 중…</p>
+    <p class="hint">대기실 안에서도 걸어다닐 수 있습니다. 화면을 클릭하면 마우스가 잠깁니다.</p>
+    <button id="lobbyToggle" class="small">패널 숨기기 (Tab)</button>
+  </section>
+
+  <!-- 라운드 소개 -->
+  <section id="intro" class="hidden">
+    <div class="round-no"></div>
+    <h2 class="ev-name"></h2>
+    <p class="ev-desc"></p>
+    <p class="ev-role"></p>
+    <div class="count"></div>
+  </section>
+
+  <!-- 결과 -->
+  <section id="result" class="panel hidden"></section>
+
+  <!-- HUD -->
+  <div id="hud" class="hidden">
+    <div id="hudTop"><span id="hudName"></span><span id="hudTime"></span></div>
+    <div id="hudStatus"></div>
+    <div id="hudCenter"></div>
+    <div id="crosshair">+</div>
+    <div id="scope" class="hidden"></div>
+    <div id="stamina"><div></div></div>
+    <div id="meter" class="hidden"><span></span><div></div></div>
+    <div id="feed"></div>
+    <div id="help">마우스 시점 · WASD 이동 · Space 점프 · Shift 질주 · C 웅크리기 · E/Enter/클릭 행동 · Z/우클릭 조준 · 사망 시 F 자유시점, N 다음 사람</div>
+    <div id="touch" class="hidden">
+      <button id="menuBtn">☰</button>
+      <div id="joy"><div id="joyKnob"></div></div>
+      <div id="tbtns">
+        <button data-k="Space">점프</button><button data-k="KeyC">숙이기</button><button data-k="Sprint">질주</button>
+        <button data-k="Fire" class="fire">행동</button><button data-k="Zoom">조준</button>
+        <button data-k="Free" class="spec">자유</button><button data-k="Next" class="spec">다음</button>
+      </div>
+      <div id="tnums" class="hidden">
+        <button data-k="Digit1">1</button><button data-k="Digit2">2</button><button data-k="Digit3">3</button><button data-k="Digit4">4</button><button data-k="Digit5">5</button><button data-k="Digit6">6</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="/js/main.js"></script>
+</body>
+</html>

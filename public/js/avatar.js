@@ -1,0 +1,142 @@
+// 스킨드 인체 모델 + 모션 (Quaternius Universal Animation Library, CC0)
+// 사망 유형에 따라 신체 절단/압착/탄화를 표현한다.
+import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
+
+let asset = null;
+export async function loadAvatarAssets() {
+  if (asset) return asset;
+  const gltf = await new GLTFLoader().loadAsync('/models/mannequin.glb');
+  const clips = Object.fromEntries(gltf.animations.map((c) => [c.name, c]));
+  // 스케일 트랙은 제거 (절단 부위를 뼈 스케일로 숨기기 때문)
+  for (const c of gltf.animations) c.tracks = c.tracks.filter((t) => !t.name.endsWith('.scale'));
+  const box = new THREE.Box3().setFromObject(gltf.scene);
+  asset = { scene: gltf.scene, clips, height: box.max.y - box.min.y };
+  return asset;
+}
+
+function nameSprite(text, color) {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const g = c.getContext('2d');
+  g.font = 'bold 30px Courier New, monospace'; g.textAlign = 'center';
+  g.fillStyle = 'rgba(0,0,0,0.55)'; g.fillRect(28, 12, 200, 40);
+  g.fillStyle = color; g.fillText(text, 128, 42);
+  const tex = new THREE.CanvasTexture(c); tex.colorSpace = THREE.SRGBColorSpace;
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, depthTest: false, transparent: true }));
+  s.scale.set(1.6, 0.4, 1); s.renderOrder = 10;
+  return s;
+}
+
+// 신체 부위 → 숨길 뼈
+export const PARTS = {
+  head: ['DEF-head'],
+  armL: ['DEF-upper_arm.L'], armR: ['DEF-upper_arm.R'],
+  legL: ['DEF-thigh.L'], legR: ['DEF-thigh.R'],
+  torso: ['DEF-spine.001'],
+};
+const PART_SIZE = { head: [0.13, 0.13], armL: [0.06, 0.55], armR: [0.06, 0.55], legL: [0.08, 0.8], legR: [0.08, 0.8], torso: [0.2, 0.75] };
+
+export class Avatar {
+  constructor(color, name) {
+    this.group = new THREE.Group();
+    this.color = new THREE.Color(color);
+    this.isLocal = false;
+    this.ready = false;
+    this.tag = nameSprite(name, color); this.tag.position.y = 2.15; this.group.add(this.tag);
+    this.severed = new Set();
+    this.cur = null; this.dead = false; this.deathKind = null;
+    if (asset) this.init(); else loadAvatarAssets().then(() => this.init());
+  }
+
+  init() {
+    const model = SkeletonUtils.clone(asset.scene);
+    const s = 1.75 / asset.height; model.scale.setScalar(s);
+    this.cloth = new THREE.MeshStandardMaterial({ color: this.color.clone().multiplyScalar(0.55).lerp(new THREE.Color(0x3a332a), 0.35), roughness: 0.95 });
+    this.joint = new THREE.MeshStandardMaterial({ color: 0x1c1a18, roughness: 0.8, metalness: 0.2 });
+    model.traverse((o) => {
+      if (o.isMesh) {
+        o.castShadow = true; o.receiveShadow = true; o.frustumCulled = false;
+        o.material = (o.material.name || '').includes('Joint') ? this.joint : this.cloth;
+      }
+    });
+    this.model = model; this.group.add(model);
+    this.bones = {};
+    model.traverse((o) => { if (o.isBone) this.bones[o.name] = o; });
+    // GLTFLoader는 이름에서 '.'을 지우므로 원래 이름으로도 찾을 수 있게 한다
+    for (const list of Object.values(PARTS)) for (const n of list) {
+      const k = THREE.PropertyBinding.sanitizeNodeName(n); if (this.bones[k]) this.bones[n] = this.bones[k];
+    }
+    this.mixer = new THREE.AnimationMixer(model);
+    this.actions = {};
+    for (const [n, clip] of Object.entries(asset.clips)) this.actions[n] = this.mixer.clipAction(clip);
+    const d = this.actions.Death01; d.setLoop(THREE.LoopOnce, 1); d.clampWhenFinished = true;
+    this.ready = true;
+    this.play('Idle_Loop', 0);
+  }
+
+  play(name, fade = 0.2, timeScale = 1) {
+    if (!this.ready || !this.actions[name]) return;
+    const a = this.actions[name];
+    a.timeScale = timeScale;
+    if (this.cur === a) return;
+    a.reset().play();
+    if (this.cur) a.crossFadeFrom(this.cur, fade, false);
+    this.cur = a;
+  }
+
+  // 새 라운드: 몸을 원상복구
+  revive() {
+    this.dead = false; this.deathKind = null; this.severed.clear();
+    this.group.scale.set(1, 1, 1);
+    if (!this.ready) return;
+    this.cloth.color.copy(this.color).multiplyScalar(0.55).lerp(new THREE.Color(0x3a332a), 0.35);
+    this.cloth.emissive.setHex(0); this.joint.color.setHex(0x1c1a18);
+    for (const b of Object.values(this.bones)) b.scale.set(1, 1, 1);
+    this.model.position.set(0, 0, 0); this.model.rotation.set(0, 0, 0);
+    this.cur?.stop(); this.cur = null; this.play('Idle_Loop', 0);
+  }
+
+  sever(part) { this.severed.add(part); }
+
+  // 부위의 월드 위치 (피 분출, 잘린 조각 시작점)
+  partPos(part) {
+    const b = this.ready && this.bones[PARTS[part]?.[0]];
+    const v = new THREE.Vector3();
+    if (b) b.getWorldPosition(v); else this.group.getWorldPosition(v).add(new THREE.Vector3(0, 1.2, 0));
+    return v;
+  }
+  partSize(part) { return PART_SIZE[part] || [0.1, 0.4]; }
+
+  die(kind) {
+    if (this.dead) return;
+    this.dead = true; this.deathKind = kind;
+    if (!this.ready) return;
+    if (kind === 'burn') { this.cloth.color.setHex(0x0d0b09); this.joint.color.setHex(0x050404); this.cloth.emissive.setHex(0x200400); }
+    if (kind === 'shock') { this.cloth.color.multiplyScalar(0.35); }
+    if (kind === 'crush') { this.group.scale.set(1.35, 0.07, 1.35); }
+    this.play('Death01', 0.12, kind === 'shot' || kind === 'head' ? 1.4 : 1);
+  }
+
+  animate(dt, speed, { crouch = false, legs = true, dead = false, air = false } = {}) {
+    if (!this.ready) return;
+    if (dead && !this.dead) this.die('generic');
+    if (!legs) { this.severed.add('legL'); this.severed.add('legR'); }
+    if (!this.dead) {
+      this.tag.visible = !this.isLocal;
+      if (!legs) { this.play('Swim_Fwd_Loop', 0.25, Math.max(0.4, speed / 1.6)); this.model.position.y = -0.55; }
+      else {
+        this.model.position.y = 0;
+        if (air) this.play('Jump_Loop', 0.15);
+        else if (crouch) this.play(speed > 0.3 ? 'Crouch_Fwd_Loop' : 'Crouch_Idle_Loop', 0.2, Math.max(0.6, speed / 2.4));
+        else if (speed < 0.35) this.play('Idle_Loop', 0.25);
+        else if (speed < 3.2) this.play('Walk_Loop', 0.2, speed / 1.8);
+        else if (speed < 6) this.play('Jog_Fwd_Loop', 0.2, speed / 4.2);
+        else this.play('Sprint_Loop', 0.2, speed / 6.5);
+      }
+    } else this.tag.visible = false;
+    this.mixer.update(dt);
+    // 잘린 부위는 애니메이션 뒤에 뼈를 0으로 줄여 숨긴다
+    for (const p of this.severed) for (const bn of PARTS[p]) this.bones[bn]?.scale.setScalar(0.0001);
+  }
+}

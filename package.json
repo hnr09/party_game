@@ -1,0 +1,15 @@
+{
+  "name": "party_game",
+  "version": "0.1.0",
+  "description": "최대 8인 웹 3D 생존 파티 게임 (20종목)",
+  "type": "module",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": { "node": ">=18" },
+  "dependencies": {
+    "three": "0.170.0",
+    "ws": "8.18.0"
+  }
+}
