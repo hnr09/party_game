@@ -46,7 +46,7 @@ export class Avatar {
     this.tag = nameSprite(name, color); this.tag.position.y = 2.15; this.group.add(this.tag);
     this.severed = new Set();
     this.cur = null; this.dead = false; this.deathKind = null;
-    this.wasAir = false; this.airT = 0; this.landT = 0;
+    this.wasAir = false; this.airT = 0; this.landT = 0; this.gestureT = 0; this.gestureName = null;
     if (asset) this.init(); else loadAvatarAssets().then(() => this.init());
   }
 
@@ -101,6 +101,14 @@ export class Avatar {
 
   sever(part) { this.severed.add(part); }
 
+  // 잠깐 다른 동작을 끼워 넣는다 (밀기, 맞기)
+  gesture(name, dur = 0.4, timeScale = 1.6) {
+    if (!this.ready || this.dead || !this.actions[name]) return;
+    this.gestureName = name; this.gestureT = dur;
+    this.cur = null; // 같은 동작이어도 처음부터
+    this.play(name, 0.05, timeScale);
+  }
+
   // 부위의 월드 위치 (피 분출, 잘린 조각 시작점)
   partPos(part) {
     const b = this.ready && this.bones[PARTS[part]?.[0]];
@@ -126,7 +134,8 @@ export class Avatar {
     if (!legs) { this.severed.add('legL'); this.severed.add('legR'); }
     if (!this.dead) {
       this.tag.visible = !this.isLocal;
-      if (!legs) { this.play('Swim_Fwd_Loop', 0.25, Math.max(0.4, speed / 1.6)); this.model.position.y = -0.55; }
+      if (this.gestureT > 0) { this.gestureT -= dt; this.wasAir = air; }
+      else if (!legs) { this.play('Swim_Fwd_Loop', 0.25, Math.max(0.4, speed / 1.6)); this.model.position.y = -0.55; }
       else {
         this.model.position.y = 0;
         // 점프: 도약 → 공중 루프 → 짧은 착지 (이동 중이면 착지 동작은 생략하고 바로 달리기)

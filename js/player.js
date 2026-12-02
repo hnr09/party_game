@@ -55,6 +55,8 @@ export class Input {
   get sprint() { return this.down('ShiftLeft') || this.down('ShiftRight') || this.down('Sprint'); }
   get crouch() { return this.down('KeyC') || this.down('ControlLeft'); }
   get jump() { return this.down('Space'); }
+  // 밀치기: F · 좌클릭 · 터치 버튼
+  get shove() { return this.hit('KeyF') || this.clicked.has(0) || this.hit('Shove'); }
   endFrame() { this.pressed.clear(); this.clicked.clear(); this.dx = this.dy = this.wheel = 0; }
 }
 
@@ -76,7 +78,16 @@ export class LocalPlayer {
     this.vel.set(0, 0, 0); this.onGround = false; this.crouch = false; this.legs = true;
     this.alive = true; this.finished = false; this.stamina = 1; this.ground = null; this.frozen = false;
     this.speedMul = 1; this.moving = 0; this.lastJump = 0; this.special = false;
+    this.stun = 0; this.shoveCd = 0; this.pushedBy = null; this.pushedAt = -99;
     this.sinceGround = 0; this.jumpBuffer = 0; this.air = false; this.jumpedAt = -1;
+  }
+  // 밀치기에 맞음: 수평 방향(dx,dz)으로 날아간다
+  knock(dx, dz, power = 9) {
+    if (!this.alive) return;
+    const l = Math.hypot(dx, dz) || 1;
+    this.vel.x = (dx / l) * power; this.vel.z = (dz / l) * power;
+    this.vel.y = Math.max(this.vel.y, 4.2); this.onGround = false; this.sinceGround = 1;
+    this.stun = 0.45;
   }
   get height() { return !this.legs ? PLAYER.crawlHeight : this.crouch ? PLAYER.crouchHeight : PLAYER.height; }
   get head() { return new THREE.Vector3(this.pos.x, this.pos.y + this.height - 0.12, this.pos.z); }
@@ -120,7 +131,9 @@ export class LocalPlayer {
     this.stamina = THREE.MathUtils.clamp(this.stamina + (sprinting ? -0.28 : 0.16) * dt, 0, 1);
     let speed = !this.legs ? PLAYER.crawlSpeed : this.crouch ? PLAYER.crouchSpeed : sprinting ? PLAYER.sprint : PLAYER.walk;
     speed *= this.speedMul;
-    const accel = this.onGround ? 14 : 7;
+    // 밀려서 경직된 동안은 거의 조작이 안 된다
+    this.stun = Math.max(0, this.stun - dt); this.shoveCd = Math.max(0, this.shoveCd - dt);
+    const accel = this.stun > 0 ? 1.2 : this.onGround ? 14 : 7;
     const target = wish.multiplyScalar(speed);
     this.vel.x += (target.x - this.vel.x) * Math.min(1, accel * dt);
     this.vel.z += (target.z - this.vel.z) * Math.min(1, accel * dt);

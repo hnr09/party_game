@@ -75,6 +75,7 @@ export function touchMode({ spectate = false, sniper = false, warden = false } =
     const spec = b.classList.contains('spec');
     let show = spectate ? spec : !spec;
     if (!spectate && (k === 'Zoom' || k === 'Fire')) show = sniper;
+    if (!spectate && k === 'Shove') show = !sniper && !warden;
     if (!spectate && sniper && ['Space', 'KeyC', 'Sprint'].includes(k)) show = k === 'KeyC';
     b.classList.toggle('hidden', !show);
   }

@@ -94,12 +94,45 @@ function onMessage(m) {
       }
       break;
     }
+    case 'push': onPush(m); break;
     case 'finish': feed(`✓ ${nameOf(m.id)} 생존`, '#8fb27b'); break;
     case 'roundEnd': endRound(m); break;
     case 'final': showFinal(m.ranking); break;
     case 'leave': { const r = S.remotes.get(m.id); if (r) { world.scene.remove(r.avatar.group); S.remotes.delete(m.id); } break; }
     case 'chat': feed(`${m.name}: ${m.text}`); break;
   }
+}
+
+// 밀치기 수신: 민 사람은 밀기 동작, 맞은 사람은 날아간다
+function onPush(m) {
+  const pusher = m.id === S.myId ? S.localAvatar : S.remotes.get(m.id)?.avatar;
+  pusher?.gesture('Push_Loop', 0.35, 2.2);
+  const pPos = m.id === S.myId ? local.pos : S.remotes.get(m.id)?.pos;
+  if (pPos) sfx.thud(vol(world.camera.position.distanceTo(pPos)) * 0.5);
+  if (!m.to) return;
+  if (m.to === S.myId) {
+    if (!local.alive || local.finished) return;
+    local.knock(m.d[0], m.d[1]);
+    local.pushedBy = m.id; local.pushedAt = performance.now();
+    S.localAvatar?.gesture('Hit_Chest', 0.4, 1.4);
+  } else S.remotes.get(m.to)?.avatar.gesture('Hit_Chest', 0.4, 1.4);
+}
+
+// 바로 앞의 생존자를 찾아 민다
+function tryShove() {
+  if (local.shoveCd > 0) return;
+  local.shoveCd = 1.2;
+  const fwd = new THREE.Vector3(Math.sin(local.yaw), 0, Math.cos(local.yaw));
+  let best = null, bestD = 1.7;
+  for (const r of S.ctx.aliveRemotes()) {
+    const d = r.pos.clone().sub(local.pos); d.y = 0;
+    const dist = d.length();
+    if (dist > bestD || Math.abs(r.pos.y - local.pos.y) > 1.2) continue;
+    if (dist > 0.2 && fwd.dot(d.normalize()) < 0.5) continue;
+    best = r; bestD = dist;
+  }
+  const dir = best ? best.pos.clone().sub(local.pos).setY(0).normalize() : fwd;
+  send({ t: 'push', to: best ? best.id : null, d: [+dir.x.toFixed(2), +dir.z.toFixed(2)] });
 }
 
 function ctxSfxDeath(pos, kind) {
@@ -201,6 +234,7 @@ function killLocal(cause, killer, opts = {}) {
   if (!local.alive || local.finished || S.phase !== 'play') return;
   local.alive = false;
   const kind = opts.gore || goreOf(cause);
+  if (!killer && local.pushedBy && performance.now() - local.pushedAt < 3000) { killer = local.pushedBy; cause += ' (밀려서)'; }
   const dir = opts.dir ? opts.dir.toArray().map((v) => +v.toFixed(2)) : null;
   send({ t: 'dead', cause, killer, g: kind, dir });
   sfx.death();
@@ -299,6 +333,8 @@ function frame() {
     if (local.alive && !local.finished) {
       local.update(dt, input, world, rig.yaw);
       if (local.pos.y < (S.ev.killY ?? -12)) killLocal('추락');
+      const canShove = !local.frozen && !S.ctx.role && (S.phase === 'play' || S.phase === 'lobby');
+      if (canShove && input.shove) tryShove();
     }
     meterTouched = false;
     S.ev.update?.(ctx, dt, t);

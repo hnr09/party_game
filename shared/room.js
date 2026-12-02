@@ -53,6 +53,7 @@ export class Room {
     switch (msg.t) {
       case 's': this.broadcast({ t: 's', id: me.id, p: msg.p, y: msg.y, a: msg.a }, me.conn); break;
       case 'ev': this.broadcast({ t: 'ev', id: me.id, d: msg.d, st: Date.now() }); break;
+      case 'push': this.broadcast({ t: 'push', id: me.id, to: Number(msg.to) || null, d: Array.isArray(msg.d) ? msg.d.slice(0, 2).map(Number) : [0, 1] }); break;
       case 'chat': this.broadcast({ t: 'chat', id: me.id, name: me.name, text: String(msg.text || '').slice(0, 120) }); break;
       case 'start':
         if (this.host === me.id && this.state === 'lobby') this.startMatch(Number(msg.rounds) || 8, Array.isArray(msg.events) ? msg.events : null);
