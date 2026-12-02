@@ -24,11 +24,12 @@ export default {
     }
     this.gates = [];
     const beamMatOn = new THREE.MeshBasicMaterial({ color: 0xff2414 });
+    this.onMat = beamMatOn; this.warnMat = new THREE.MeshBasicMaterial({ color: 0xffc030, transparent: true, opacity: 0.6 });
     for (let z = 10; z < LEN - 6; z += 6.5 + rng() * 3) {
       const r = rng();
       const type = r < 0.35 ? 'low' : r < 0.7 ? 'high' : 'full';
-      const g = { z, type, period: 2.2 + rng() * 1.2, phase: rng() * 5, beams: [] };
-      const ys = type === 'low' ? [0.35] : type === 'high' ? [1.35, 1.75, 2.2] : [0.3, 0.8, 1.3, 1.8, 2.3, 2.8, 3.3];
+      const g = { z, type, period: 3.2 + rng() * 1.2, phase: rng() * 5, beams: [] };
+      const ys = type === 'low' ? [0.35] : type === 'high' ? [1.3, 1.95] : [0.3, 0.8, 1.3, 1.8, 2.3, 2.8, 3.3];
       for (const y of ys) {
         const b = new THREE.Mesh(new THREE.BoxGeometry(W, 0.06, 0.06), beamMatOn); b.position.set(0, y, z); world.root.add(b); g.beams.push(b);
       }
@@ -41,17 +42,25 @@ export default {
   },
   spawn(ctx, i, n) { return spawnRow(i, n, { z: 0, spacing: 0.7, axis: 'x' }); },
 
+  // 전면 빔: 켜짐(period-OFF) → 꺼짐(OFF초, 확실히 꺼짐). 켜지기 0.4초 전에 노란 경고
   on(g, t) {
     if (g.type !== 'full') return true;
-    const u = ((t + g.phase) % g.period) / g.period;
-    return u < 0.64;
+    const OFF = 1.4; const u = (t + g.phase) % g.period;
+    return u < g.period - OFF;
+  },
+  warn(g, t) {
+    if (g.type !== 'full') return false;
+    const u = (t + g.phase) % g.period;
+    return u > g.period - 0.4;
   },
 
   update(ctx, dt, t) {
     for (const g of this.gates) {
-      const on = this.on(g, Math.max(0, t));
-      for (const b of g.beams) b.visible = on || (g.type === 'full' && Math.random() < 0.05);
-      g.light.intensity = on ? 4 : 0.3;
+      const tt = Math.max(0, t);
+      const on = this.on(g, tt), warn = !on && this.warn(g, tt);
+      for (const b of g.beams) { b.visible = on || warn; b.material = warn ? this.warnMat : this.onMat; }
+      g.light.color.setHex(warn ? 0xffc030 : 0xff2010);
+      g.light.intensity = on ? 4 : warn ? 2 : 0;
     }
     if (!localActive(ctx)) return;
     const pb = playerBox(ctx, 0.05);

@@ -123,3 +123,10 @@ body.touch #feed { font-size: 11px; }
 #result .brow .add { width: 2.6em; color: #e3b04b; text-align: right; opacity: 1; }
 #result .brow.moved .add { animation: fade 3s forwards; }
 #result .brow .tot { width: 3em; text-align: right; font-weight: bold; }
+
+/* 그래픽 설정 */
+#gfxCtl { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 4px; }
+label.chk { display: flex; align-items: center; gap: 8px; }
+label.chk input { width: auto; margin: 0; }
+body.lowfx #game canvas { filter: none; }
+body.lowfx #grain { display: none; }

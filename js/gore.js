@@ -33,7 +33,10 @@ function splatTexture(seed) {
   return t;
 }
 
-const MAX_DECALS = 350;
+let MAX_DECALS = 350;
+let AMOUNT = 1;
+// 그래픽 품질에 따라 핏방울/자국 양 조절
+export function setGoreQuality(q) { MAX_DECALS = q === 'low' ? 90 : q === 'mid' ? 180 : 350; AMOUNT = q === 'low' ? 0.35 : q === 'mid' ? 0.65 : 1; }
 
 export class Gore {
   constructor(world) {
@@ -78,6 +81,7 @@ export class Gore {
 
   // 핏방울 분사 (떨어진 곳에 자국이 남는다)
   spray(pos, dir, { n = 30, speed = 5, spread = 0.6, size = 0.035 } = {}) {
+    n = Math.max(1, Math.round(n * AMOUNT));
     for (let i = 0; i < n; i++) {
       const m = new THREE.Mesh(this.dropGeo, this.dropMat);
       const s = size * (0.5 + Math.random());

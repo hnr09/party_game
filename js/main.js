@@ -4,7 +4,7 @@ import { openConnection } from './net.js';
 import { World } from './world.js';
 import { Input, LocalPlayer, CameraRig } from './player.js';
 import { Avatar, loadAvatarAssets } from './avatar.js';
-import { Gore, goreOf } from './gore.js';
+import { Gore, goreOf, setGoreQuality } from './gore.js';
 import { initAudio, sfx, drone, vol } from './audio.js';
 import { FX } from './fx.js';
 import { MODULES } from './events/index.js';
@@ -30,7 +30,35 @@ const gore = new Gore(world);
 fx.blood = (pos) => gore.spray(pos.clone().add(new THREE.Vector3(0, 1.1, 0)), new THREE.Vector3(Math.random() - 0.5, 0.5, Math.random() - 0.5), { n: 20, speed: 4 });
 loadAvatarAssets().catch((e) => console.error('model load failed', e));
 setupTouch(input, world.renderer.domElement);
-if (isTouch) { world.renderer.setPixelRatio(1); }
+
+/* ---------------- 그래픽 설정 (렉 감소 / 배터리 절약) ---------------- */
+const GFX = (() => {
+  let saved = null; try { saved = JSON.parse(localStorage.getItem('pg_gfx') || 'null'); } catch { /* */ }
+  return saved || { q: isTouch ? 'mid' : 'high', battery: false };
+})();
+function applyGfx(full = true) {
+  const r = world.renderer;
+  r.setPixelRatio(GFX.q === 'high' ? Math.min(devicePixelRatio, 1.75) : GFX.q === 'mid' ? Math.min(devicePixelRatio, 1) : 0.7);
+  r.setSize(innerWidth, innerHeight);
+  const shadows = GFX.q !== 'low';
+  if (r.shadowMap.enabled !== shadows || full) {
+    r.shadowMap.enabled = shadows;
+    r.shadowMap.type = GFX.q === 'high' ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+    world.scene.traverse((o) => { if (o.material) [].concat(o.material).forEach((m) => { m.needsUpdate = true; }); });
+  }
+  document.body.classList.toggle('lowfx', GFX.q !== 'high');
+  setGoreQuality(GFX.q);
+  try { localStorage.setItem('pg_gfx', JSON.stringify(GFX)); } catch { /* */ }
+}
+// 맵을 새로 만들 때 조명 그림자 정리
+function tuneLights() {
+  world.root.traverse((o) => {
+    if (!o.isLight || !o.castShadow) return;
+    if (GFX.q === 'low') o.castShadow = false;
+    else if (GFX.q === 'mid') o.shadow.mapSize.set(512, 512);
+  });
+}
+applyGfx();
 
 const S = {
   ws: null, myId: null, room: null, host: null, players: [], remotes: new Map(),
@@ -225,6 +253,7 @@ function loadMap(module, m) {
   S.ev = module;
   S.ctx = makeCtx(m, module);
   module.build(S.ctx);
+  tuneLights();
   // 위에서 내려다보는 종목은 카메라가 멀어서 안개를 옅게
   if (module.view === 'top' && world.scene.fog) world.scene.fog.density *= 0.3;
   local.reset();
@@ -402,8 +431,12 @@ function drawGrain() {
 /* ---------------- 메인 루프 ---------------- */
 const clock = new THREE.Clock();
 let elapsed = 0; let grainT = 0;
-function frame() {
+let lastFrameT = 0;
+function frame(now = performance.now()) {
   requestAnimationFrame(frame);
+  // 배터리 절약: 초당 30프레임으로 제한
+  if (GFX.battery && now - lastFrameT < 32) return;
+  lastFrameT = now;
   const dt = Math.min(clock.getDelta(), 0.05);
   elapsed += dt;
   if (S.ctx && S.ev) {
@@ -516,7 +549,7 @@ function frame() {
   fx.update(dt);
   gore.update(dt);
   world.update(dt, elapsed);
-  grainT -= dt; if (grainT <= 0) { grainT = 0.06; drawGrain(); }
+  if (GFX.q === 'high') { grainT -= dt; if (grainT <= 0) { grainT = 0.06; drawGrain(); } }
   if (!NO_RENDER) world.renderer.render(world.scene, world.camera);
   input.endFrame();
 }
@@ -545,6 +578,9 @@ $('#inviteBtn').onclick = async () => {
   try { await navigator.clipboard.writeText(url); $('#inviteBtn').textContent = '복사됨!'; } catch { prompt('이 링크를 보내세요', url); }
   setTimeout(() => { $('#inviteBtn').textContent = '초대 링크 복사'; }, 1500);
 };
+$('#gfxQ').value = GFX.q; $('#gfxBat').checked = GFX.battery;
+$('#gfxQ').onchange = () => { GFX.q = $('#gfxQ').value; applyGfx(); tuneLights(); };
+$('#gfxBat').onchange = () => { GFX.battery = $('#gfxBat').checked; applyGfx(false); };
 $('#lobbyToggle').onclick = () => $('#lobby').classList.add('hidden');
 $('#menuBtn').onclick = () => { if (S.phase !== 'join') $('#lobby').classList.toggle('hidden'); };
 
