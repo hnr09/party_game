@@ -142,6 +142,7 @@ function onMessage(m) {
     case 'roundEnd': endRound(m); break;
     case 'turnEnd': showTurnEnd(m); break;
     case 'emote': {
+      if (m.id !== S.myId && S.remotes.get(m.id) && !S.remotes.get(m.id).alive && S.phase === 'play') break;
       const av = m.id === S.myId ? S.localAvatar : S.remotes.get(m.id)?.avatar;
       av?.playEmote(m.e);
       break;
@@ -245,11 +246,13 @@ $('#emotePick').addEventListener('click', (e) => { const b = e.target.closest('b
 // 숫자키를 조작으로 쓰는 때(통제자, 조각 시험 진행 중)만 감정 표현을 막는다
 function numKeysBusy() {
   if (S.phase !== 'play' && S.phase !== 'intro') return false;
-  if (S.spectate || !local.alive || local.finished) return false;
+  if (local.finished) return false;
   return S.ctx?.role === 'warden' || !!S.ev?.useNums;
 }
 function doEmote(id) {
   if (numKeysBusy()) return;
+  // 죽은 사람은 감정 표현을 못 한다 (시체가 움직이면 산 사람과 헷갈린다)
+  if ((S.phase === 'play' || S.phase === 'intro') && !local.alive) return;
   send({ t: 'emote', e: id });
 }
 const esc = (s) => String(s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
