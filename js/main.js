@@ -417,7 +417,7 @@ let meterTouched = false; let statusTouched = false;
 function meter(label, v, color = '#6aa05a') {
   const el = $('#meter'); el.classList.remove('hidden'); meterTouched = true;
   el.querySelector('span').textContent = label;
-  const bar = el.querySelector('div'); bar.style.width = `${Math.round(THREE.MathUtils.clamp(v, 0, 1) * 100)}%`; bar.style.background = color;
+  const bar = el.querySelector('.track > div'); bar.style.width = `${Math.round(THREE.MathUtils.clamp(v, 0, 1) * 100)}%`; bar.style.background = color;
 }
 
 // 필름 그레인
@@ -519,7 +519,7 @@ function frame(now = performance.now()) {
         meRing.material.color.copy(c); meArrow.material.color.copy(c).lerp(new THREE.Color(0xffffff), 0.3);
         meArrow.position.y = local.height + 0.75 + Math.sin(elapsed * 4) * 0.08;
         meArrow.rotation.y += dt * 2;
-        const far = rig.top || rig.fixed; meArrow.scale.setScalar(far ? 1.8 : 1); meRing.scale.setScalar(far ? 1.3 : 1);
+        const far = !!rig.top; meArrow.scale.setScalar(far ? 1.8 : rig.fixed ? 0.7 : 1); meRing.scale.setScalar(far ? 1.3 : rig.fixed ? 0.8 : 1);
       }
     }
     // 원격 아바타 보간
@@ -544,7 +544,9 @@ function frame(now = performance.now()) {
     }
   }
   if (centerTimer > 0) { centerTimer -= dt; if (centerTimer <= 0) $('#hudCenter').textContent = ''; }
-  $('#stamina div').style.width = `${local.stamina * 100}%`;
+  $('#stamina .track > div').style.width = `${local.stamina * 100}%`;
+  $('#stamina').classList.toggle('low', local.stamina < 0.25);
+  $('#stamina').classList.toggle('hidden', local.frozen && local.stamina > 0.99);
   if (input.hit('Tab') && S.phase !== 'join') $('#lobby').classList.toggle('hidden');
   fx.update(dt);
   gore.update(dt);

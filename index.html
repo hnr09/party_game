@@ -4,6 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>폐기 구역 — 생존 파티</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;900&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <script type="importmap">
     { "imports": { "three": "./vendor/three/three.module.js", "three/addons/": "./vendor/three-addons/" } }
@@ -79,24 +82,35 @@
 
   <!-- HUD -->
   <div id="hud" class="hidden">
-    <div id="hudTop"><span id="hudName"></span><span id="hudTime"></span></div>
-    <div id="hudStatus"></div>
+    <div id="hudTop">
+      <div class="ht-row"><span id="hudName"></span><span id="hudTime"></span></div>
+      <div id="hudStatus"></div>
+    </div>
     <div id="evStatus" class="hidden"></div>
     <div id="hudCenter"></div>
     <div id="crosshair">+</div>
     <div id="scope" class="hidden"></div>
-    <div id="stamina"><div></div></div>
-    <div id="meter" class="hidden"><span></span><div></div></div>
+    <div id="hudCard">
+      <div id="meter" class="hidden"><span></span><div class="track"><div></div></div></div>
+      <div id="stamina"><span>기력</span><div class="track"><div></div></div></div>
+    </div>
     <div id="feed"></div>
-    <div id="help">마우스 시점 · WASD 이동 · Space 점프 · Shift 질주 · C 웅크리기 · E/Enter/클릭 행동 · Z/우클릭 조준 · F/좌클릭 밀치기 · 사망 시 F 자유시점, N 다음 사람</div>
+    <div id="help">
+      <span><kbd>WASD</kbd> 이동</span><span><kbd>Space</kbd> 점프</span><span><kbd>Shift</kbd> 질주</span><span><kbd>C</kbd> 숙이기</span>
+      <span><kbd>E</kbd> 행동</span><span><kbd>F</kbd> 밀치기</span><span><kbd>Tab</kbd> 메뉴</span>
+    </div>
     <div id="touch" class="hidden">
-      <button id="menuBtn">☰</button>
+      <button id="menuBtn" aria-label="메뉴">☰</button>
       <div id="joy"><div id="joyKnob"></div></div>
       <div id="tbtns">
-        <button data-k="Space">점프</button><button data-k="KeyC">숙이기</button><button data-k="Sprint">질주</button>
-        <button data-k="Fire" class="fire">행동</button><button data-k="Zoom">조준</button>
-        <button data-k="Shove">밀기</button>
-        <button data-k="Free" class="spec">자유</button><button data-k="Next" class="spec">다음</button>
+        <button data-k="Space" class="b-main"><i>▲</i><b>점프</b></button>
+        <button data-k="KeyC" class="b-left"><i>▼</i><b>숙이기</b></button>
+        <button data-k="Sprint" class="b-up"><i>»</i><b>질주</b></button>
+        <button data-k="Shove" class="b-diag"><i>✋</i><b>밀기</b></button>
+        <button data-k="Fire" class="b-main fire"><i>●</i><b>행동</b></button>
+        <button data-k="Zoom" class="b-up"><i>◎</i><b>조준</b></button>
+        <button data-k="Free" class="spec b-main"><i>◉</i><b>자유</b></button>
+        <button data-k="Next" class="spec b-left"><i>›</i><b>다음</b></button>
       </div>
       <div id="tnums" class="hidden">
         <button data-k="Digit1">1</button><button data-k="Digit2">2</button><button data-k="Digit3">3</button><button data-k="Digit4">4</button><button data-k="Digit5">5</button><button data-k="Digit6">6</button>

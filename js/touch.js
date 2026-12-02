@@ -10,7 +10,7 @@ export function setupTouch(input, canvas) {
   // 조이스틱
   const joy = document.getElementById('joy'); const knob = document.getElementById('joyKnob');
   let joyId = null; let cx = 0, cy = 0;
-  const R = 50;
+  const R = 58;
   joy.addEventListener('touchstart', (e) => {
     e.preventDefault();
     const t = e.changedTouches[0]; joyId = t.identifier;
