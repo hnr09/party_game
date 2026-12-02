@@ -3,7 +3,7 @@
 import { EVENTS, EVENT_BY_ID, MAX_PLAYERS, PLAYER_COLORS, DIFF_BY_ID } from './events.js';
 
 const INTRO_MS = 11000; // 룰렛 3.5초 + 룰 설명 4.5초 + 카운트다운 3초
-const RESULT_MS = 6000;
+const RESULT_MS = 8500; // 점수판 보여주는 시간
 
 function shuffle(arr) {
   for (let i = arr.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [arr[i], arr[j]] = [arr[j], arr[i]]; }
@@ -25,19 +25,33 @@ export class Room {
   lobbyState() {
     return {
       t: 'lobby', host: this.host, state: this.state, diff: this.diff, roundIdx: this.roundIdx, totalRounds: this.queue.length,
-      players: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, score: p.score })),
+      players: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, score: p.score, dc: !!p.dc })),
     };
   }
 
   // 새 연결이 join 메시지를 보냈을 때. 성공하면 player 객체를 돌려준다.
   join(conn, msg) {
+    // 끊겼다가 다시 들어온 사람: 같은 자리(id, 점수, 색)로 복귀
+    const back = msg.token && [...this.players.values()].find((p) => p.token === msg.token && p.dc);
+    if (back) {
+      clearTimeout(back.dcTimer); back.dc = false; back.conn = conn;
+      if (!this.host || !this.players.get(this.host) || this.players.get(this.host).dc) this.host = back.id;
+      this.send(conn, { t: 'welcome', id: back.id, room: this.code, serverTime: Date.now(), token: back.token, resumed: true });
+      this.broadcast(this.lobbyState());
+      if (this.state === 'playing' && this.round && !this.round.ended) {
+        const r = this.round;
+        this.send(conn, { t: 'round', idx: this.roundIdx, total: this.queue.length, eventId: r.meta.id, seed: r.seed,
+          startAt: r.startAt, duration: r.meta.duration, roles: r.roles, order: r.order, diff: this.diff, spectate: true });
+      }
+      return back;
+    }
     if (this.players.size >= MAX_PLAYERS) { this.send(conn, { t: 'error', msg: '방이 가득 찼습니다 (최대 8명).' }); return null; }
     const used = new Set([...this.players.values()].map((p) => p.color));
     const color = PLAYER_COLORS.find((c) => !used.has(c)) || PLAYER_COLORS[0];
-    const me = { id: this.nextId++, conn, name: String(msg.name || '무명').slice(0, 14), color, score: 0 };
+    const me = { id: this.nextId++, conn, name: String(msg.name || '무명').slice(0, 14), color, score: 0, token: Math.random().toString(36).slice(2) + Date.now().toString(36) };
     this.players.set(me.id, me);
     if (!this.host) this.host = me.id;
-    this.send(conn, { t: 'welcome', id: me.id, room: this.code, serverTime: Date.now() });
+    this.send(conn, { t: 'welcome', id: me.id, room: this.code, serverTime: Date.now(), token: me.token });
     this.broadcast(this.lobbyState());
     // 진행 중인 라운드에 늦게 들어오면 관전자로 참가
     if (this.state === 'playing' && this.round && !this.round.ended) {
@@ -65,6 +79,7 @@ export class Room {
         const r = this.round;
         if (r && !r.ended && r.status[me.id] === 'alive') {
           r.status[me.id] = 'dead';
+          r.deaths.push(me.id); r.causes[me.id] = String(msg.cause || '').slice(0, 30);
           const killer = msg.killer;
           if (killer && r.status[killer] === 'special') r.kills[killer] = (r.kills[killer] || 0) + 1;
           this.broadcast({ t: 'dead', id: me.id, cause: String(msg.cause || ''), killer, g: String(msg.g || '').slice(0, 10),
@@ -77,6 +92,7 @@ export class Room {
         const r = this.round;
         if (r && !r.ended && r.status[me.id] === 'alive' && r.meta.mode === 'reach') {
           r.status[me.id] = 'done';
+          r.finishes.push(me.id);
           this.broadcast({ t: 'finish', id: me.id });
           this.checkEnd();
         }
@@ -85,7 +101,25 @@ export class Room {
     }
   }
 
+  // 연결이 끊김: 30초 동안 자리를 남겨 두고, 그 안에 돌아오면 복귀
+  disconnect(me) {
+    if (!this.players.has(me.id) || me.dc) return;
+    me.dc = true; me.conn = { send() {}, isOpen: () => false };
+    const r = this.round;
+    if (r && !r.ended && r.status[me.id] === 'alive') {
+      r.status[me.id] = 'dead';
+      r.deaths.push(me.id); r.causes[me.id] = '연결 끊김';
+      this.broadcast({ t: 'dead', id: me.id, cause: '연결 끊김', g: 'generic' });
+      this.checkEnd();
+    }
+    if (this.host === me.id) { const next = [...this.players.values()].find((p) => !p.dc); this.host = next ? next.id : this.host; }
+    this.broadcast(this.lobbyState());
+    me.dcTimer = setTimeout(() => this.leave(me), 30000);
+    if (![...this.players.values()].some((p) => !p.dc)) { /* 모두 끊김: 30초 뒤 정리 */ }
+  }
+
   leave(me) {
+    clearTimeout(me.dcTimer);
     this.players.delete(me.id);
     this.broadcast({ t: 'leave', id: me.id });
     if (this.round && this.round.status[me.id]) { delete this.round.status[me.id]; this.checkEnd(); }
@@ -124,7 +158,7 @@ export class Room {
     const status = {};
     for (const id of ids) status[id] = Object.values(roles).includes(id) ? 'special' : 'alive';
     this.state = 'playing';
-    this.round = { meta, seed, startAt, roles, status, kills: {}, ended: false, order: ids };
+    this.round = { meta, seed, startAt, roles, status, kills: {}, ended: false, order: ids, deaths: [], finishes: [], causes: {} };
     this.broadcast({ t: 'round', idx: this.roundIdx, total: this.queue.length, eventId: meta.id, seed, startAt, duration: meta.duration, roles, order: ids, diff: this.diff });
     this.broadcast(this.lobbyState());
     this.later(INTRO_MS + meta.duration * 1000 + 300, () => this.endRound());
@@ -139,25 +173,55 @@ export class Room {
     if (alive === 0 || (r.meta.lastStanding && racers > 1 && alive <= 1)) this.later(1200, () => this.endRound());
   }
 
+  // 순위 점수: 생존자가 위(도착 종목은 먼저 도착한 순), 죽은 사람은 늦게 죽을수록 위
+  // 점수 = 인원 - 순위 (+2 생존 보너스), 저격수/통제자는 처치당 2점
   endRound() {
     const r = this.round;
     if (!r || r.ended) return;
     r.ended = true;
     this.clearTimers();
-    const results = [];
-    for (const [id, st] of Object.entries(r.status)) {
-      const p = this.players.get(Number(id));
-      if (!p) continue;
-      let ok = false; let gain = 0;
-      if (st === 'special') { gain = r.kills[id] || 0; ok = gain > 0; }
-      else if (st === 'done' || (st === 'alive' && r.meta.mode === 'survive')) { ok = true; gain = 1; }
-      p.score += gain;
-      results.push({ id: p.id, name: p.name, ok, gain, special: st === 'special' });
+    const before = this.rankMap();
+    const racers = Object.keys(r.status).map(Number).filter((id) => r.status[id] !== 'special' && this.players.has(id));
+    const N = racers.length;
+    const survive = r.meta.mode === 'survive';
+    const groups = []; // 같은 그룹 = 공동 순위
+    if (survive) groups.push(racers.filter((id) => r.status[id] === 'alive'));
+    else {
+      for (const id of r.finishes) if (racers.includes(id)) groups.push([id]);
+      groups.push(racers.filter((id) => r.status[id] === 'alive')); // 시간 안에 도착 못 함
     }
+    for (const id of [...r.deaths].reverse()) if (racers.includes(id)) groups.push([id]);
+    const results = [];
+    let place = 1;
+    for (const g of groups) {
+      if (!g.length) continue;
+      for (const id of g) {
+        const p = this.players.get(id);
+        const ok = r.status[id] === 'done' || (survive && r.status[id] === 'alive');
+        const gain = Math.max(0, N - place) + (ok ? 2 : 0);
+        p.score += gain;
+        results.push({ id, name: p.name, color: p.color, place, ok, gain, cause: ok ? '' : (r.causes[id] || '시간 초과'), special: false });
+      }
+      place += g.length;
+    }
+    for (const id of Object.keys(r.status).map(Number)) {
+      if (r.status[id] !== 'special') continue;
+      const p = this.players.get(id); if (!p) continue;
+      const gain = (r.kills[id] || 0) * 2; p.score += gain;
+      results.push({ id, name: p.name, color: p.color, place: 0, ok: gain > 0, gain, cause: `처치 ${r.kills[id] || 0}`, special: true });
+    }
+    const after = this.rankMap();
+    for (const x of results) { x.total = this.players.get(x.id).score; x.prevRank = before[x.id]; x.newRank = after[x.id]; }
     this.state = 'result';
-    this.broadcast({ t: 'roundEnd', eventId: r.meta.id, results });
+    this.broadcast({ t: 'roundEnd', eventId: r.meta.id, results, idx: this.roundIdx, total: this.queue.length,
+      board: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, score: p.score, prevRank: before[p.id], newRank: after[p.id] })) });
     this.broadcast(this.lobbyState());
     this.later(RESULT_MS, () => this.nextRound());
+  }
+
+  rankMap() {
+    const list = [...this.players.values()].sort((a, b) => b.score - a.score || a.id - b.id);
+    const m = {}; list.forEach((p, i) => { m[p.id] = i + 1; }); return m;
   }
 
   finishMatch() {

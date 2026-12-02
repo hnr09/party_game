@@ -61,6 +61,14 @@ export default {
     world.lamp(0, 10, 0, 0xffc080, 45, 40, { flicker: 0.25, shadow: true });
     world.lamp(9, 6, -7, 0xff5030, 10, 18, { flicker: 0.7 });
     for (const [x, z] of [[-13, -10], [13, -10], [-13, 10], [13, 10]]) world.box(x, 2, z, 0.5, 14, 0.5, mat.rust, { collide: false });
+    // 뒷벽 대형 화면: 안전 기호를 크게 보여준다 (모두에게 같은 정보)
+    this.screens = [];
+    for (const x of [-5, 5]) {
+      world.box(x, 6.5, ROWS * STEP / 2 + 3.2, 4.4, 3.4, 0.4, mat.dark);
+      const sc = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 2.8), new THREE.MeshBasicMaterial({ map: this.topMats[3].map }));
+      sc.position.set(x, 6.5, ROWS * STEP / 2 + 2.98); sc.rotation.y = Math.PI; world.root.add(sc); this.screens.push(sc);
+    }
+    world.box(0, 5, ROWS * STEP / 2 + 3.6, COLS * STEP + 6, 10, 0.6, mat.concrete);
     this.curWave = null;
   },
   spawn(ctx, i, n) { return spawnCircle(i, n, { r: 3, y: 0.2 }); },
@@ -87,6 +95,10 @@ export default {
       tile.mesh.userData.collider.enabled = down < 0.4;
     });
     if (w !== this.curWave) { this.curWave = w; if (w) ctx.sfx.beep(700, 0.8); }
+    // 화면: 섞는 중엔 깜빡, 발표 후엔 안전 기호
+    const showSafe = w && t - w.t >= SHUFFLE && t < w.tRestore;
+    const scMap = showSafe ? this.topMats[w.safe].map : (w && t - w.t < SHUFFLE ? this.topMats[Math.floor(Math.random() * 3)].map : this.topMats[3].map);
+    for (const sc of this.screens) if (sc.material.map !== scMap) { sc.material.map = scMap; sc.material.needsUpdate = true; }
     if (!w || t < 0) return;
     const a = t - w.t;
     if (a >= SHUFFLE && t < w.tDrop) {

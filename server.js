@@ -52,7 +52,7 @@ wss.on('connection', (ws) => {
     }
     if (me && room) room.message(me, msg);
   });
-  ws.on('close', () => { if (me && room) room.leave(me); });
+  ws.on('close', () => { if (me && room) room.disconnect(me); });
 });
 
 server.listen(PORT, () => console.log(`party_game server: http://localhost:${PORT}`));

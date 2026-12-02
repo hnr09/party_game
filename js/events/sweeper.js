@@ -34,14 +34,15 @@ export default {
     world.lamp(0, 8, 0, 0xffb070, 40, 30, { flicker: 0.25, shadow: true });
     const pit = new THREE.PointLight(0x801010, 30, 30); pit.position.set(0, -10, 0); world.root.add(pit);
   },
-  spawn(ctx, i, n) {
-    // 두 팔(0, 1.6rad) 사이에 서도록 각도를 비튼다
-    const a = 0.8 + Math.PI * (i % 2) + Math.floor(i / 2) * 0.35; const r = 4 + (i % 3);
-    return { pos: [Math.cos(a) * r, 0.1, Math.sin(a) * r], yaw: Math.atan2(-Math.cos(a), -Math.sin(a)) };
+  spawn(ctx, i) {
+    // 두 팔(0, 1.6rad) 사이의 빈 구역에 골고루: 팔에서 최소 0.45rad 떨어진 각도
+    const base = [0.8, 2.37][i % 2] + Math.PI * ((i >> 1) % 2) + ((i >> 2) ? 0.3 : -0.3);
+    const r = 4.5 + (i % 3) * 0.8;
+    return { pos: [Math.cos(base) * r, 0.1, Math.sin(base) * r], yaw: Math.atan2(-Math.cos(base), -Math.sin(base)) };
   },
 
   update(ctx, dt, t) {
-    const tt = Math.max(0, t);
+    const tt = Math.max(0, t - 1.5); // 시작 1.5초 뒤부터 돈다
     const al = angLow(tt), ah = angHigh(tt);
     this.low.rotation.y = -al; this.high.rotation.y = -ah;
     if (!localActive(ctx)) return;

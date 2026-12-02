@@ -57,6 +57,12 @@ export const EVENTS = [
     desc: '발판 위로 폐물이 쏟아진다. E로 들고 E로 던져라(남에게 던져도 된다). 내 발판에 폐물이 한계 이상 오래 쌓이면 피스톤이 내려온다. 맞으면 넘어지고 밀려난다.' },
   { id: 'crates',      name: '상자 쟁탈',     mode: 'survive', duration: 75,
     desc: '가운데 상자를 E로 들어 내 기지에 내려놓아라. 남의 기지에서 훔쳐도 된다. 밀치면 상자를 떨어뜨린다. 끝났을 때 상자가 가장 적은 사람이 제거된다.' },
+  { id: 'infection',   name: '감염 사무실',   mode: 'reach',   duration: 100,
+    desc: '서랍을 뒤져(E 누르고 있기) 초록 주사기를 찾아라. 찾는 순간 정전, 손전등만 남는다. 주사기를 든 사람과 감염자는 닿는 사람을 감염시킨다. 발견 후 60초를 버티면 생존.' },
+  { id: 'gunsmith',    name: '조립 공장',     mode: 'survive', duration: 90, lastStanding: true,
+    desc: '흩어진 부품을 내 조립 순서대로 하나씩 들어(E) 내 작업대에서 조립(E). 5개를 모으면 나팔총 완성 — 바라보는 쪽으로 산탄 사격. 재장전이 길다. 최후의 1인.' },
+  { id: 'chisel',      name: '조각 시험',     mode: 'survive', duration: 80,
+    desc: '3초 동안 보여주는 큐브의 깎인 모양을 외워라. 방향키로 칸 선택, Space/E 깎기, R 초기화, Enter 제출. 틀리거나 시간이 지나면 산탄총. 판마다 1초씩 줄어든다.' },
   { id: 'electric',    name: '누전 수조',     mode: 'survive', duration: 65,
     desc: '물이 깜빡이면 곧 전류가 흐른다. 떠다니는 절연판 위로 올라가라.' },
 ];

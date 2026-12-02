@@ -1,6 +1,5 @@
 // 부유 잔해: 밟은 잔해는 잠시 흔들리다 무너진다. 시간이 지나면 무작위로도 떨어진다.
 import * as THREE from 'three';
-import { spawnCircle } from './common.js';
 
 const N = 9; const STEP = 3.0; const SIZE = 2.6; const SHAKE = 0.85;
 
@@ -31,7 +30,12 @@ export default {
     // 아래 심연의 붉은 빛
     const pit = new THREE.PointLight(0xa0200a, 40, 40); pit.position.set(0, -15, 0); world.root.add(pit);
   },
-  spawn(ctx, i, n) { return spawnCircle(i, n, { r: 3, y: 0.6 }); },
+  // 가운데에 가까운 잔해 위에 한 명씩 (틈으로 떨어지지 않게)
+  spawn(ctx, i) {
+    const sorted = [...this.tiles].sort((a, b) => a.base.length() - b.base.length());
+    const tile = sorted[Math.min(i + 1, sorted.length - 1)];
+    return { pos: [tile.base.x, tile.base.y + 0.62, tile.base.z], yaw: 0 };
+  },
 
   touch(ctx, tile) {
     if (tile.fallAt !== null || tile.sent || ctx.t < 0) return;

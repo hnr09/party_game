@@ -105,3 +105,21 @@ body.touch #feed { font-size: 11px; }
 /* 종목 공용 상태 표시 (모두에게 똑같이 보임) */
 #evStatus { position: absolute; top: 70px; left: 50%; transform: translateX(-50%); padding: 6px 18px; font-size: 20px; letter-spacing: 3px;
   background: rgba(0,0,0,0.6); border: 2px solid currentColor; text-shadow: 0 0 8px #000; white-space: nowrap; }
+
+/* 라운드 점수판 */
+#result.wide { width: min(860px, calc(100% - 24px)); max-height: calc(100% - 24px); overflow: auto; }
+#result .sb { display: flex; gap: 22px; flex-wrap: wrap; }
+#result .sb-col { flex: 1 1 320px; min-width: 0; }
+#result h2 small { color: var(--dim); font-size: 13px; }
+#result .places td.pl { color: var(--dim); width: 3.5em; }
+#result .places td.gain { color: #e3b04b; text-align: right; }
+#result .board { position: relative; }
+#result .brow { position: absolute; left: 0; right: 0; height: 30px; display: flex; align-items: center; gap: 10px; padding: 0 8px;
+  background: rgba(30,26,22,0.8); border-left: 3px solid var(--line); transition: top 0.9s cubic-bezier(.3,1.3,.5,1); }
+#result .brow .rk { width: 1.6em; color: var(--dim); }
+#result .brow .nm { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#result .brow .mv { width: 2.6em; font-size: 12px; color: var(--dim); }
+#result .brow .mv.up { color: #8fb27b; } #result .brow .mv.down { color: #b3392f; }
+#result .brow .add { width: 2.6em; color: #e3b04b; text-align: right; opacity: 1; }
+#result .brow.moved .add { animation: fade 3s forwards; }
+#result .brow .tot { width: 3em; text-align: right; font-weight: bold; }

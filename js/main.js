@@ -39,8 +39,8 @@ async function connect(name, room) {
   try {
     S.net = await openConnection({
       name, room, onMessage,
-      onClose: (why) => center(why, 999),
-      onStatus: status,
+      onClose: (why, retrying) => center(why, retrying ? 5 : 999),
+      onStatus: (t) => { status(t); if (t === '재연결됨') center('재연결됨', 2); },
     });
     const ping = () => S.net.send({ t: 'ping', c: performance.now() });
     ping(); setInterval(ping, 3000);
@@ -150,7 +150,7 @@ function onLobby(m) {
   const me = m.players.find((p) => p.id === S.myId);
   if (me) S.myColor = me.color;
   $('#plist').innerHTML = m.players.map((p) =>
-    `<li><span class="sw" style="background:${p.color}"></span>${esc(p.name)}${p.id === m.host ? ' ★' : ''}${p.id === S.myId ? ' (나)' : ''}<span class="sc">${p.score}점</span></li>`).join('');
+    `<li><span class="sw" style="background:${p.color}"></span>${esc(p.name)}${p.id === m.host ? ' ★' : ''}${p.id === S.myId ? ' (나)' : ''}${p.dc ? ' (끊김)' : ''}<span class="sc">${p.score}점</span></li>`).join('');
   const isHost = m.host === S.myId;
   $('#hostCtl').classList.toggle('hidden', !isHost || m.state !== 'lobby');
   $('#waitHost').classList.toggle('hidden', isHost || m.state !== 'lobby');
@@ -302,18 +302,51 @@ function finishLocal() {
   setTimeout(() => { S.spectate = true; }, 1500);
 }
 
+// 라운드 결과 + 누적 점수판: 이번 판 순위와 획득 점수를 보여준 뒤, 전체 순위가 바뀌는 모습을 움직여 보여준다
 function endRound(m) {
   S.phase = 'result';
   center('', 0);
   local.frozen = true;
-  const rows = m.results.sort((a, b) => b.gain - a.gain).map((r) =>
-    `<tr><td>${esc(r.name)}${r.special ? ' (특수)' : ''}</td><td class="${r.ok ? 'ok' : 'no'}">${r.special ? `처치 ${r.gain}` : r.ok ? '생존' : '사망'}</td><td>+${r.gain}</td></tr>`).join('');
-  $('#result').innerHTML = `<h2>${EVENT_BY_ID[m.eventId].name} — 결과</h2><table>${rows}</table><p class="hint">다음 처형을 준비하는 중…</p>`;
+  const meta = EVENT_BY_ID[m.eventId];
+  m.results = m.results.map((r) => ({ place: 0, color: '#c9c1b4', cause: '', ...r }));
+  const placeRows = [...m.results].sort((a, b) => (a.special - b.special) || (a.place - b.place)).map((r) =>
+    `<tr><td class="pl">${r.special ? '특수' : r.place + '위'}</td><td style="color:${r.color}">${esc(r.name)}${r.id === S.myId ? ' (나)' : ''}</td>
+     <td class="${r.ok ? 'ok' : 'no'}">${r.special ? esc(r.cause) : r.ok ? '생존' : esc(r.cause || '사망')}</td><td class="gain">+${r.gain}</td></tr>`).join('');
+  const board = [...(m.board || [])].sort((a, b) => a.prevRank - b.prevRank);
+  const H = 34;
+  const boardRows = board.map((p) => {
+    const gain = m.results.find((r) => r.id === p.id)?.gain || 0;
+    return `<div class="brow" data-id="${p.id}" data-new="${p.newRank}" style="top:${(p.prevRank - 1) * H}px">
+      <span class="rk">${p.prevRank}</span><span class="nm" style="color:${p.color}">${esc(p.name)}${p.id === S.myId ? ' (나)' : ''}</span>
+      <span class="mv"></span><span class="add">${gain ? '+' + gain : ''}</span><span class="tot" data-to="${p.score}">${p.score - gain}</span></div>`;
+  }).join('');
+  $('#result').innerHTML = `<div class="sb">
+    <div class="sb-col"><h2>${esc(meta.name)} — 이번 판</h2><table class="places">${placeRows}</table></div>
+    <div class="sb-col"><h2>전체 순위 <small>(${m.idx + 1} / ${m.total})</small></h2><div class="board" style="height:${board.length * H}px">${boardRows}</div></div>
+  </div><p class="hint">${m.idx + 1 < m.total ? '다음 처형을 고르는 중…' : '마지막 처형이 끝났다'}</p>`;
+  $('#result').classList.add('wide');
   $('#result').classList.remove('hidden');
+  // 1.3초 뒤: 점수가 더해지며 새 순위로 자리 이동
+  setTimeout(() => {
+    for (const row of document.querySelectorAll('#result .brow')) {
+      const p = (m.board || []).find((x) => x.id === Number(row.dataset.id)); if (!p) continue;
+      row.style.top = `${(p.newRank - 1) * H}px`;
+      row.querySelector('.rk').textContent = p.newRank;
+      const d = p.prevRank - p.newRank;
+      const mv = row.querySelector('.mv'); mv.textContent = d > 0 ? `▲${d}` : d < 0 ? `▼${-d}` : '–'; mv.className = `mv ${d > 0 ? 'up' : d < 0 ? 'down' : ''}`;
+      const tot = row.querySelector('.tot'); const to = Number(tot.dataset.to); const from = Number(tot.textContent);
+      const t0 = performance.now();
+      const tick = () => { const u = Math.min(1, (performance.now() - t0) / 700); tot.textContent = Math.round(from + (to - from) * u); if (u < 1) requestAnimationFrame(tick); };
+      tick();
+      row.classList.add('moved');
+    }
+    sfx.tick();
+  }, 1300);
 }
 
 function showFinal(ranking) {
   const rows = ranking.map((r, i) => `<tr><td>${i + 1}</td><td style="color:${r.color}">${esc(r.name)}</td><td>${r.score}점</td></tr>`).join('');
+  $('#result').classList.remove('wide');
   $('#result').innerHTML = `<h2>최종 생존 기록</h2><table>${rows}</table><button id="closeRes">대기실로</button>`;
   $('#result').classList.remove('hidden');
   $('#closeRes').onclick = () => $('#result').classList.add('hidden');
@@ -409,14 +442,14 @@ function frame() {
     rig.update(dt, input, focus, world);
     $('#crosshair').classList.toggle('hidden', !rig.isFirst || S.spectate);
     if (S.spectate) rig.forceFirst = false;
-    const tm = `${S.spectate}|${ctx.role}|${!!S.ev.useAction}`;
-    if (tm !== S.touchKey) { S.touchKey = tm; touchMode({ spectate: S.spectate, sniper: ctx.role === 'sniper', warden: ctx.role === 'warden', action: !!S.ev.useAction }); }
+    const tm = `${S.spectate}|${ctx.role}|${!!S.ev.useAction}|${!!S.ev.useNums}|${S.round?.eventId}`;
+    if (tm !== S.touchKey) { S.touchKey = tm; touchMode({ spectate: S.spectate, sniper: ctx.role === 'sniper', warden: ctx.role === 'warden' || !!S.ev.useNums, action: !!S.ev.useAction }); }
 
     // 로컬 아바타
     if (S.localAvatar) {
       const a = S.localAvatar;
       a.group.position.copy(local.pos); a.group.rotation.y = local.yaw;
-      a.group.visible = !local.hidden && (!rig.isFirst || !local.alive || S.spectate);
+      a.group.visible = !local.hidden && !(S.ev.hideSelf && !S.spectate && local.alive) && (!rig.isFirst || !local.alive || S.spectate);
       if (!local.legs && !S.legsGone) { S.legsGone = true; gore.legs(a); }
       a.animate(dt, local.moving, { crouch: local.crouch, legs: local.legs, dead: !local.alive, air: local.air && local.alive, seated: !!local.seated });
       a.handToMouth(local.hand || 0);
@@ -432,6 +465,7 @@ function frame() {
       if ((r.flags & 2) && !r.legsGone) { r.legsGone = true; gore.legs(r.avatar); }
       r.avatar.animate(dt, r.speed, { crouch: !!(r.flags & 1), legs: !(r.flags & 2), dead: !!(r.flags & 4) || !r.alive, air: !!(r.flags & 32), seated: !!(r.flags & 64) });
       r.avatar.handToMouth(r.flags & 128 ? 1 : 0);
+      if (S.ev?.hideTags) r.avatar.tag.visible = false;
     }
     // 상태 전송 (15Hz)
     S.sendTimer -= dt;
@@ -448,12 +482,13 @@ function frame() {
   gore.update(dt);
   world.update(dt, elapsed);
   grainT -= dt; if (grainT <= 0) { grainT = 0.06; drawGrain(); }
-  world.renderer.render(world.scene, world.camera);
+  if (!NO_RENDER) world.renderer.render(world.scene, world.camera);
   input.endFrame();
 }
 
 /* ---------------- UI ---------------- */
 const params = new URLSearchParams(location.search);
+var NO_RENDER = params.has('norender'); // 테스트용: 화면을 그리지 않고 게임 로직만 돌린다
 $('#name').value = localStorage.getItem('pg_name') || `수감자${Math.floor(Math.random() * 900 + 100)}`;
 $('#room').value = params.get('room') || Math.random().toString(36).slice(2, 7).toUpperCase();
 $('#joinBtn').onclick = () => {

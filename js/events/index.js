@@ -26,8 +26,11 @@ import spider from './spider.js';
 import sorting from './sorting.js';
 import scrap from './scrap.js';
 import crates from './crates.js';
+import infection from './infection.js';
+import gunsmith from './gunsmith.js';
+import chisel from './chisel.js';
 
 export const MODULES = {
   minefield, sniper, debris, wrongway, footing, tunnel, rebound, press, filter, spine,
-  gas, warden, redlight, assembly, memory, searchlight, collapse, sweeper, incinerator, electric, stairs, meal, smoke, train, spider, sorting, scrap, crates,
+  gas, warden, redlight, assembly, memory, searchlight, collapse, sweeper, incinerator, electric, stairs, meal, smoke, train, spider, sorting, scrap, crates, infection, gunsmith, chisel,
 };

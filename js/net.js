@@ -46,22 +46,44 @@ export async function openConnection({ name, room, onMessage, onClose, onStatus 
   if (mode === 'remote') {
     const url = qs.get('server') || SERVER_URL;
     if (await wake(url, onStatus)) {
-      try { return await openWs({ name, room, onMessage, onClose, url }); } catch { /* 아래 P2P로 */ }
+      try { return await openWs({ name, room, onMessage, onClose, onStatus, url }); } catch { /* 아래 P2P로 */ }
     }
     onStatus('서버에 연결하지 못해 P2P로 접속합니다…');
   }
-  return mode === 'ws' ? openWs({ name, room, onMessage, onClose }) : openP2P({ name, room, onMessage, onClose, onStatus });
+  return mode === 'ws' ? openWs({ name, room, onMessage, onClose, onStatus }) : openP2P({ name, room, onMessage, onClose, onStatus });
 }
 
-function openWs({ name, room, onMessage, onClose, url }) {
+// WebSocket 접속: 끊기면 자동으로 다시 붙고, 토큰으로 같은 자리에 복귀한다
+function openWs({ name, room, onMessage, onClose, onStatus = () => {}, url }) {
+  const proto = location.protocol === 'https:' ? 'wss' : 'ws';
+  const target = url || `${proto}://${location.host}`;
+  const key = `pg_tok_${room}`;
+  let token = null; try { token = sessionStorage.getItem(key); } catch { /* */ }
+  let ws = null; let tries = 0; let everOpened = false;
+  const api = { mode: 'ws', send: (m) => { if (ws && ws.readyState === 1) ws.send(JSON.stringify(m)); } };
   return new Promise((resolve, reject) => {
-    const proto = location.protocol === 'https:' ? 'wss' : 'ws';
-    const ws = new WebSocket(url || `${proto}://${location.host}`);
-    ws.onerror = () => reject(new Error('게임 서버에 연결하지 못했습니다'));
-    const api = { mode: 'ws', send: (m) => { if (ws.readyState === 1) ws.send(JSON.stringify(m)); } };
-    ws.onopen = () => { api.send({ t: 'join', name, room }); resolve(api); };
-    ws.onmessage = (e) => onMessage(JSON.parse(e.data));
-    ws.onclose = () => onClose('서버 연결이 끊어졌습니다');
+    const connect = () => {
+      ws = new WebSocket(target);
+      ws.onopen = () => {
+        tries = 0;
+        api.send({ t: 'join', name, room, token });
+        if (!everOpened) { everOpened = true; resolve(api); } else onStatus('재연결됨');
+      };
+      ws.onmessage = (e) => {
+        const m = JSON.parse(e.data);
+        if (m.t === 'welcome' && m.token) { token = m.token; try { sessionStorage.setItem(key, token); } catch { /* */ } }
+        onMessage(m);
+      };
+      ws.onerror = () => { if (!everOpened) reject(new Error('게임 서버에 연결하지 못했습니다')); };
+      ws.onclose = () => {
+        if (!everOpened) return;
+        tries++;
+        if (tries > 25) { onClose('서버 연결이 끊어졌습니다 — 새로고침해 주세요'); return; }
+        onClose(`연결이 끊겨 다시 연결하는 중… (${tries})`, true);
+        setTimeout(connect, Math.min(4000, 600 * tries));
+      };
+    };
+    connect();
   });
 }
 
