@@ -133,7 +133,10 @@ export class Room {
   checkEnd() {
     const r = this.round;
     if (!r || r.ended) return;
-    if (!Object.values(r.status).some((s) => s === 'alive')) this.later(1200, () => this.endRound());
+    const alive = Object.values(r.status).filter((s) => s === 'alive').length;
+    const racers = Object.values(r.status).filter((s) => s !== 'special').length;
+    // 최후의 1인 종목: 한 명만 남으면 끝
+    if (alive === 0 || (r.meta.lastStanding && racers > 1 && alive <= 1)) this.later(1200, () => this.endRound());
   }
 
   endRound() {

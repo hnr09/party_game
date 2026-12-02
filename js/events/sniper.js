@@ -4,11 +4,18 @@ import { sign, spawnRow, localActive } from './common.js';
 
 const POST = { x: 0, y: 9, z: 100 }; // 초소 바닥 중심
 const FIELD = { x0: -22, x1: 22, z0: -4, z1: 128 };
-const COOLDOWN = 1.1;
+const COOLDOWN = 1.6; // 볼트액션: 빗나가면 주자들에게 움직일 틈이 생긴다
 
 function runnerBox(pos, flags) {
   const h = flags & 2 ? 0.6 : flags & 1 ? 1.1 : 1.8;
   return new THREE.Box3(new THREE.Vector3(pos.x - 0.38, pos.y, pos.z - 0.38), new THREE.Vector3(pos.x + 0.38, pos.y + h, pos.z + 0.38));
+}
+// 머리(위쪽 0.3m)와 몸통을 나눈다
+function hitZones(pos, flags) {
+  const b = runnerBox(pos, flags); const top = b.max.y;
+  const head = new THREE.Box3(new THREE.Vector3(pos.x - 0.16, top - 0.3, pos.z - 0.16), new THREE.Vector3(pos.x + 0.16, top, pos.z + 0.16));
+  const body = new THREE.Box3(b.min.clone(), new THREE.Vector3(b.max.x, top - 0.3, b.max.z));
+  return { head, body };
 }
 
 function blocked(ctx, from, to) {
@@ -114,7 +121,7 @@ export default {
     }
     // 초소 앞 마지막 구간은 낮은 엄폐만 있다
     for (const x of [-15, -6, 6, 15]) world.box(x, 0.45, 90 + (x > 0 ? 2 : 0), 3, 0.9, 0.8, sandbags);
-    this.cooldown = 0; this.botTimer = 3;
+    this.cooldown = 0; this.botTimer = 3; this.wounded = false; this.laser = null; this.botTarget = null; this.aimT = 0;
     this.shotsFired = new Set();
   },
 
@@ -127,23 +134,76 @@ export default {
     const { local, input, cam } = ctx;
     // 탐조등이 들판을 훑는다
     if (this.beam) this.beam.target.position.set(Math.sin(t * 0.35) * 18, 0, 55 + Math.sin(t * 0.21) * 35);
+    this.drawLaser(ctx, dt);
 
     if (ctx.role === 'sniper') {
       cam.forceFirst = true;
       cam.zoom = input.zoom;
       document.getElementById('scope').classList.toggle('hidden', !cam.zoom);
       this.cooldown -= dt;
-      ctx.meter(this.cooldown > 0 ? '장전 중…' : '발사 가능', 1 - Math.max(0, this.cooldown) / COOLDOWN, this.cooldown > 0 ? '#8d7f63' : '#b3392f');
+      ctx.meter(this.cooldown > 0 ? '노리쇠 당기는 중…' : '발사 가능', 1 - Math.max(0, this.cooldown) / COOLDOWN, this.cooldown > 0 ? '#8d7f63' : '#b3392f');
+      // 조준 방향을 모두에게 알린다 (주자들 화면에 레이저로 보임)
+      this.aimT = (this.aimT || 0) - dt;
+      if (this.aimT <= 0) {
+        this.aimT = 0.1;
+        const d = new THREE.Vector3(); cam.cam.getWorldDirection(d);
+        ctx.send({ k: 'aim', o: cam.cam.position.toArray().map((v) => +v.toFixed(2)), d: d.toArray().map((v) => +v.toFixed(3)) });
+      }
       if (t >= 0 && input.fire && this.cooldown <= 0) this.fire(ctx);
       return;
     }
     document.getElementById('scope').classList.add('hidden');
 
-    if (ctx.roles.sniper === 'BOT' && ctx.isHost && t > 2) this.botThink(ctx, dt);
+    if (ctx.roles.sniper === 'BOT' && ctx.isHost && t > 1) this.botThink(ctx, dt);
 
     if (!localActive(ctx)) return;
-    local.speedMul = this.wire?.some((b) => b.containsPoint(local.pos)) ? 0.35 : 1;
+    const slow = this.wounded ? 0.6 : 1;
+    local.speedMul = (this.wire?.some((b) => b.containsPoint(local.pos)) ? 0.35 : 1) * slow;
+    if (this.wounded) ctx.meter('몸에 총상 — 느려짐 (한 번 더 맞으면 죽는다)', 0.3, '#b3392f');
     if (this.goal.containsPoint(local.pos)) ctx.finish();
+  },
+
+  // 레이저 조준선: 저격수가 보는 방향을 모두가 본다
+  drawLaser(ctx, dt) {
+    if (!this.laser) {
+      const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3(0, 0, 1)]);
+      this.laser = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xff1a0a, transparent: true, opacity: 0.85 }));
+      this.dot = new THREE.Mesh(new THREE.SphereGeometry(0.05, 8, 6), new THREE.MeshBasicMaterial({ color: 0xff2a10 }));
+      this.dotLight = new THREE.PointLight(0xff2010, 0.5, 1.2);
+      ctx.root.add(this.laser, this.dot, this.dotLight);
+      this.aimO = new THREE.Vector3(POST.x, POST.y + 1.6, POST.z); this.aimD = new THREE.Vector3(0, -0.15, -1).normalize();
+      this.aimDTarget = this.aimD.clone();
+    }
+    if (ctx.role === 'sniper') { this.laser.visible = false; this.dot.visible = false; this.dotLight.visible = false; return; }
+    this.aimD.lerp(this.aimDTarget, Math.min(1, dt * 12)).normalize();
+    const ray = new THREE.Ray(this.aimO, this.aimD); const p = new THREE.Vector3(); let best = 160;
+    for (const c of ctx.world.colliders) { if (c.tag === 'post' || !c.enabled) continue; if (ray.intersectBox(c.box, p)) best = Math.min(best, p.distanceTo(this.aimO)); }
+    const runners = ctx.aliveRemotes().map((r) => ({ pos: r.pos, flags: r.flags }));
+    if (ctx.local.alive && !ctx.local.finished) runners.push({ pos: ctx.local.pos, flags: (ctx.local.crouch ? 1 : 0) });
+    for (const r of runners) if (ray.intersectBox(runnerBox(r.pos, r.flags), p)) best = Math.min(best, p.distanceTo(this.aimO));
+    const end = this.aimO.clone().addScaledVector(this.aimD, best);
+    const pos = this.laser.geometry.attributes.position;
+    pos.setXYZ(0, this.aimO.x, this.aimO.y, this.aimO.z); pos.setXYZ(1, end.x, end.y, end.z); pos.needsUpdate = true;
+    this.laser.geometry.computeBoundingSphere();
+    this.dot.position.copy(end); this.dotLight.position.copy(end);
+    this.laser.visible = this.dot.visible = this.dotLight.visible = ctx.t >= 0;
+  },
+
+  // 광선이 처음 맞는 대상: 벽 / 머리 / 몸통
+  trace(ctx, origin, dir) {
+    const ray = new THREE.Ray(origin, dir);
+    let best = 200; let hitId = null; let zone = null; const p = new THREE.Vector3();
+    for (const c of ctx.world.colliders) {
+      if (c.tag === 'post' || !c.enabled) continue;
+      if (ray.intersectBox(c.box, p)) best = Math.min(best, p.distanceTo(origin));
+    }
+    for (const r of ctx.aliveRemotes()) {
+      if (r.id === ctx.myId) continue;
+      const z = hitZones(r.pos, r.flags);
+      if (ray.intersectBox(z.head, p)) { const d = p.distanceTo(origin); if (d < best + 0.01) { best = d; hitId = r.id; zone = 'head'; continue; } }
+      if (ray.intersectBox(z.body, p)) { const d = p.distanceTo(origin); if (d < best) { best = d; hitId = r.id; zone = 'body'; } }
+    }
+    return { end: origin.clone().addScaledVector(dir, best), hitId, zone };
   },
 
   fire(ctx) {
@@ -152,57 +212,68 @@ export default {
     const origin = cam.cam.position.clone();
     const dir = new THREE.Vector3(); cam.cam.getWorldDirection(dir);
     if (!cam.zoom) dir.add(new THREE.Vector3((Math.random() - 0.5) * 0.04, (Math.random() - 0.5) * 0.04, (Math.random() - 0.5) * 0.04)).normalize();
-    const ray = new THREE.Ray(origin, dir);
-    let best = 200; let hitId = null; const p = new THREE.Vector3();
-    for (const c of ctx.world.colliders) {
-      if (c.tag === 'post' || !c.enabled) continue;
-      if (ray.intersectBox(c.box, p)) best = Math.min(best, p.distanceTo(origin));
-    }
-    for (const r of ctx.aliveRemotes()) {
-      if (r.id === ctx.myId) continue;
-      if (ray.intersectBox(runnerBox(r.pos, r.flags), p)) {
-        const d = p.distanceTo(origin); if (d < best) { best = d; hitId = r.id; }
-      }
-    }
-    const end = origin.clone().addScaledVector(dir, best);
-    ctx.send({ k: 'shot', o: origin.toArray(), e: end.toArray(), hit: hitId });
+    const { end, hitId, zone } = this.trace(ctx, origin, dir);
+    ctx.send({ k: 'shot', o: origin.toArray(), e: end.toArray(), hit: hitId, zone });
     setTimeout(() => ctx.sfx.bolt(), 500);
   },
 
   botThink(ctx, dt) {
-    this.botTimer -= dt;
-    if (this.botTimer > 0) return;
-    this.botTimer = 1.0 + Math.random() * 1.0;
-    const targets = ctx.aliveRemotes().map((r) => ({ id: r.id, pos: r.pos, flags: r.flags }));
+    const muzzleFor = (p) => new THREE.Vector3(THREE.MathUtils.clamp(p.x, -4, 4), POST.y + 1.5, THREE.MathUtils.clamp(p.z, 95.9, 104.1));
+    const targets = ctx.aliveRemotes().map((r) => ({ id: r.id, pos: r.pos, flags: r.flags, moving: r.speed }));
     if (ctx.local.alive && !ctx.local.finished && !ctx.role) {
       targets.push({ id: ctx.myId, pos: ctx.local.pos, flags: (ctx.local.crouch ? 1 : 0) | (ctx.local.legs ? 0 : 2), moving: ctx.local.moving });
     }
-    // 표적과 가장 가까운 초소 가장자리에서 쏜다
-    const muzzleFor = (p) => new THREE.Vector3(THREE.MathUtils.clamp(p.x, -4, 4), POST.y + 1.5, THREE.MathUtils.clamp(p.z, 95.9, 104.1));
     const visible = targets.filter((tg) => {
-      const muzzle = muzzleFor(tg.pos);
       const chest = tg.pos.clone(); chest.y += tg.flags & 1 ? 0.7 : 1.2;
-      return !blocked(ctx, muzzle, chest) && !this.goal.containsPoint(tg.pos);
+      return !blocked(ctx, muzzleFor(tg.pos), chest) && !this.goal.containsPoint(tg.pos);
     });
-    if (!visible.length) return;
-    const tg = visible[Math.floor(Math.random() * visible.length)];
+    // 표적을 정하고 레이저로 따라가다가 쏜다
+    if (!this.botTarget || !visible.find((v) => v.id === this.botTarget)) {
+      this.botTarget = visible.length ? visible[Math.floor(Math.random() * visible.length)].id : null;
+      this.botTrack = 0;
+    }
+    const tg = visible.find((v) => v.id === this.botTarget);
+    this.botTimer -= dt; this.botAimT = (this.botAimT || 0) - dt;
+    if (!tg) return;
+    this.botTrack += dt;
     const muzzle = muzzleFor(tg.pos);
-    const chest = tg.pos.clone(); chest.y += 1.1;
+    const chest = tg.pos.clone(); chest.y += tg.flags & 1 ? 0.7 : 1.15;
+    if (this.botAimT <= 0) {
+      this.botAimT = 0.1;
+      const wob = new THREE.Vector3(Math.sin(this.botTrack * 3) * 0.6, Math.cos(this.botTrack * 2.3) * 0.4, 0).multiplyScalar(Math.max(0.15, 1 - this.botTrack));
+      const d = chest.clone().add(wob).sub(muzzle).normalize();
+      ctx.send({ k: 'aim', o: muzzle.toArray().map((v) => +v.toFixed(2)), d: d.toArray().map((v) => +v.toFixed(3)) });
+    }
+    if (this.botTimer > 0 || this.botTrack < 0.7) return;
+    this.botTimer = COOLDOWN + 0.3 + Math.random() * 0.8;
     const dist = chest.distanceTo(muzzle);
-    const hitChance = THREE.MathUtils.clamp(0.95 - dist / 200 - (tg.moving > 5 ? 0.15 : 0), 0.4, 0.92);
-    const hit = Math.random() < hitChance;
+    const hit = Math.random() < THREE.MathUtils.clamp(0.9 - dist / 200 - (tg.moving > 5 ? 0.2 : 0), 0.35, 0.88);
+    const zone = hit ? (Math.random() < 0.3 ? 'head' : 'body') : null;
     const end = hit ? chest : chest.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 1.5, (Math.random() - 0.5) * 3));
-    ctx.send({ k: 'shot', o: muzzle.toArray(), e: end.toArray(), hit: hit ? tg.id : null, bot: true });
+    ctx.send({ k: 'shot', o: muzzle.toArray(), e: end.toArray(), hit: hit ? tg.id : null, zone, bot: true });
+    this.botTrack = 0.3;
   },
 
   onNet(ctx, msg) {
     const d = msg.d;
+    if (d.k === 'aim') { if (this.aimO) { this.aimO.set(...d.o); this.aimDTarget.set(...d.d); } return; }
     if (d.k !== 'shot') return;
     const o = new THREE.Vector3(...d.o); const e = new THREE.Vector3(...d.e);
     ctx.fx.tracer(o, e);
     ctx.fx.flash(o, 0xffc070, 80);
     ctx.fx.sparks(e, 0xd0b080);
     ctx.sfx.sniper(ctx.vol(o) * 0.6 + 0.4);
-    if (d.hit === ctx.myId) ctx.kill('저격당함', d.bot ? 'BOT' : msg.id, { dir: e.clone().sub(o) });
+    const killer = d.bot ? 'BOT' : msg.id;
+    if (d.hit === ctx.myId && localActive(ctx)) {
+      const dir = e.clone().sub(o);
+      if (d.zone === 'head') ctx.kill('저격당함 — 머리', killer, { dir, gore: 'head' });
+      else if (this.wounded) ctx.kill('저격당함', killer, { dir, gore: 'shot' });
+      else {
+        this.wounded = true;
+        ctx.center('몸에 맞았다 — 느려진다', 2.5);
+        ctx.fx.blood(ctx.local.pos);
+        ctx.avatars().find((a) => a.isLocal)?.avatar.stagger();
+      }
+    } else if (d.hit != null) ctx.fx.blood(new THREE.Vector3(e.x, e.y - 1.1, e.z));
   },
 };

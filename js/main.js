@@ -90,6 +90,7 @@ function onMessage(m) {
         r.avatar.group.position.copy(r.pos);
         r.avatar.die(kind);
         gore.death(r.avatar, kind, m.dir ? new THREE.Vector3(...m.dir) : null);
+        S.ev?.onDeath?.(S.ctx, m.id, r.pos.clone());
         ctxSfxDeath(r.pos, kind);
       }
       break;
@@ -183,6 +184,7 @@ function makeCtx(m, module) {
     kill: (cause, killer, opts) => killLocal(cause, killer, opts),
     finish: () => finishLocal(),
     center, feed, meter,
+    status: (text, color = '#c9c1b4') => { const el = $('#evStatus'); el.classList.remove('hidden'); el.textContent = text; el.style.color = color; statusTouched = true; },
     vol: (p) => vol(world.camera.position.distanceTo(p)),
     avatars: () => [{ id: S.myId, avatar: S.localAvatar, isLocal: true }, ...[...S.remotes.values()].map((r) => ({ id: r.id, avatar: r.avatar, isLocal: false }))].filter((x) => x.avatar),
     makeAvatar: (color, name) => new Avatar(color, name),
@@ -207,11 +209,13 @@ function loadMap(module, m) {
   S.ev = module;
   S.ctx = makeCtx(m, module);
   module.build(S.ctx);
+  // 위에서 내려다보는 종목은 카메라가 멀어서 안개를 옅게
+  if (module.view === 'top' && world.scene.fog) world.scene.fog.density *= 0.3;
   local.reset();
   local.special = !!S.ctx.role;
   const sp = module.spawn(S.ctx, S.ctx.index, S.ctx.count);
-  local.pos.set(...sp.pos);
-  rig.yaw = sp.yaw ?? 0; rig.pitch = -0.6; rig.mode = 'third'; rig.forceFirst = false; rig.zoom = false;
+  local.pos.set(...sp.pos); local.yaw = sp.yaw ?? 0;
+  rig.yaw = sp.yaw ?? 0; rig.pitch = -0.6; rig.mode = 'third'; rig.forceFirst = false; rig.zoom = false; rig.fixed = null; rig.fixedInit = false;
   S.spectate = false;
   for (const r of S.remotes.values()) { r.alive = true; r.seen = false; }
 }
@@ -276,6 +280,7 @@ function killLocal(cause, killer, opts = {}) {
     S.localAvatar.die(kind);
     gore.death(S.localAvatar, kind, opts.dir || null);
   }
+  S.ev?.onDeath?.(S.ctx, S.myId, local.pos.clone());
   $('#bloodflash').classList.add('on'); setTimeout(() => $('#bloodflash').classList.remove('on'), 80);
   center(`사망 — ${cause}`, 3);
   setTimeout(() => { if (!local.alive) { S.spectate = true; center('F: 자유 시점 · 클릭: 다른 생존자 보기', 4); } }, 2200);
@@ -317,7 +322,7 @@ function feed(text, color = '#c9c1b4') {
   const d = document.createElement('div'); d.textContent = text; d.style.color = color;
   $('#feed').prepend(d); setTimeout(() => d.remove(), 7000);
 }
-let meterTouched = false;
+let meterTouched = false; let statusTouched = false;
 function meter(label, v, color = '#6aa05a') {
   const el = $('#meter'); el.classList.remove('hidden'); meterTouched = true;
   el.querySelector('span').textContent = label;
@@ -357,7 +362,9 @@ function frame() {
     } else if (S.phase === 'lobby') { $('#hudTime').textContent = ''; }
 
     // 시점 회전
-    rig.look(input, dt);
+    // 고정 시점 종목에서는 마우스로 돌리지 않는다
+    rig.top = !S.spectate && S.ev.view === 'top' ? { dist: 14, pitch: -0.98, yaw: 0, fov: 55, ...(S.ev.topView || {}) } : null;
+    if (!rig.top && !(S.ev.camera && !S.spectate)) rig.look(input, dt);
     if (S.spectate) {
       if (input.hit('KeyF') || input.hit('Free')) rig.mode = rig.mode === 'free' ? 'third' : 'free';
       if (input.clicked.has(0) || input.hit('KeyN') || input.hit('Next')) S.followIdx++;
@@ -369,9 +376,10 @@ function frame() {
       const canShove = !local.frozen && !S.ctx.role && (S.phase === 'play' || S.phase === 'lobby');
       if (canShove && input.shove) tryShove();
     }
-    meterTouched = false;
+    meterTouched = false; statusTouched = false;
     S.ev.update?.(ctx, dt * ctx.k, t * ctx.k);
     if (!meterTouched) $('#meter').classList.add('hidden');
+    if (!statusTouched) $('#evStatus').classList.add('hidden');
 
     // 카메라 포커스
     // 3인칭은 가슴 높이를 중심으로 내려다본다, 1인칭은 눈높이
@@ -389,6 +397,8 @@ function frame() {
       S.camFocus.y += (focus.y - S.camFocus.y) * Math.min(1, dt * (local.air ? 3 : 10));
       focus = S.camFocus.clone();
     }
+    rig.fixed = S.ev.camera ? S.ev.camera(ctx) : null;
+    if (S.spectate && rig.mode === 'free') rig.fixed = null;
     rig.update(dt, input, focus, world);
     $('#crosshair').classList.toggle('hidden', !rig.isFirst || S.spectate);
     if (S.spectate) rig.forceFirst = false;

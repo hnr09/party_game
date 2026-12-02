@@ -1,7 +1,7 @@
 // 담배 한 대: 행동 버튼을 누르고 있으면 빨아들인다. 너무 오래 빨면 폐가 차서 기침(잠시 못 피우고 담배를 버림).
 // 적당히 끊어 가며 시간 안에 다 피워야 한다. 못 피우면 처분.
 import * as THREE from 'three';
-import { diningRow, seatSpawn, localActive, sign } from './common.js';
+import { diningRow, seatSpawn, rowCamera, localActive, sign } from './common.js';
 
 const BURN = 17;     // 계속 빨기만 했을 때 다 피우는 데 걸리는 초 (보통 난이도)
 const RISE = 0.48;   // 빨 때 폐 게이지 상승/초
@@ -14,18 +14,18 @@ export default {
   build(ctx) {
     const { world, mat } = ctx;
     world.atmosphere({ fog: 0x0b0a09, density: 0.05, ambient: 0x2c2620 });
-    world.floor(0, 1.5, 14, 10, mat.concrete, 0);
-    world.box(0, 2.5, 6.8, 14, 5, 0.6, mat.concrete);
-    world.box(0, 2.5, -3.8, 14, 5, 0.6, mat.concrete);
-    world.box(-7.3, 2.5, 1.5, 0.6, 5, 10, mat.concrete);
-    world.box(7.3, 2.5, 1.5, 0.6, 5, 10, mat.concrete);
-    sign(ctx, '휴식 시간 — 꽁초까지', 0, 3.6, 6.45, Math.PI, { w: 6, h: 0.8, color: '#8d7f63' });
+    world.floor(0, -4, 16, 12, mat.concrete, 0);
+    world.box(0, 2.5, 1.0, 16, 5, 0.6, mat.concrete);
+    world.box(-8.3, 2.5, -4, 0.6, 5, 12, mat.concrete);
+    world.box(8.3, 2.5, -4, 0.6, 5, 12, mat.concrete);
+    sign(ctx, '금연 구역', 0, 2.5, 0.68, 0, { w: 3, h: 0.6 });
+    sign(ctx, '휴식 시간 — 꽁초까지', 0, 1.85, 0.68, 0, { w: 4, h: 0.4, color: '#8d7f63' });
     this.seats = diningRow(ctx, { z: 0 });
-    world.lamp(0, 3.6, 0.5, 0xffb070, 16, 12, { flicker: 0.5, shadow: true });
+    world.lamp(0, 3.4, -1.5, 0xffb070, 16, 12, { flicker: 0.5, shadow: true });
     // 재떨이
     for (const s of this.seats) {
       const tray = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.07, 0.03, 12), mat.metal);
-      tray.position.set(s.x + 0.25, 0.79, s.z + 0.4); world.root.add(tray);
+      tray.position.set(s.x - 0.25, 0.79, s.z - 0.4); world.root.add(tray);
     }
     // 각 사람 손의 담배 (몸통 + 불씨)
     this.cigs = new Map();
@@ -41,6 +41,7 @@ export default {
     this.smoke = []; this.left = 1; this.heat = 0; this.cough = 0; this.coughs = 0; this.sendT = 0;
   },
   spawn(ctx, i) { return seatSpawn(ctx, i); },
+  camera(ctx) { return rowCamera(ctx, { height: 1.9 }); },
 
   setCig(id, left) {
     const c = this.cigs.get(id); if (!c) return;
@@ -100,7 +101,7 @@ export default {
     if (msg.d.k === 'p') this.setCig(msg.id, msg.d.v);
     if (msg.d.k === 'cough') {
       const a = ctx.avatars().find((x) => x.id === msg.id);
-      if (a) { a.avatar.stagger(); this.puff(ctx, a.avatar.group.position.clone().add(new THREE.Vector3(0, 1.2, 0.2)), 6); }
+      if (a) { a.avatar.stagger(); this.puff(ctx, a.avatar.group.position.clone().add(new THREE.Vector3(0, 1.2, -0.2)), 6); }
       ctx.sfx.thud(0.4);
     }
   },

@@ -234,6 +234,29 @@ export class CameraRig {
     return new THREE.Vector3(Math.sin(this.yaw) * Math.cos(this.pitch), Math.sin(this.pitch), Math.cos(this.yaw) * Math.cos(this.pitch));
   }
   update(dt, input, focus, world) {
+    // 종목이 정한 고정 카메라 (앉아서 하는 종목 등)
+    if (this.fixed && this.mode !== 'free') {
+      const f = this.fixed;
+      if (!this.fixedInit) { this.cam.position.copy(f.pos); this.fixedInit = true; }
+      this.cam.position.lerp(f.pos, Math.min(1, dt * 4));
+      this.cam.lookAt(f.look);
+      if (Math.abs(this.cam.fov - (f.fov || 60)) > 0.1) { this.cam.fov = f.fov || 60; this.cam.updateProjectionMatrix(); }
+      this.freePos.copy(this.cam.position);
+      return;
+    }
+    this.fixedInit = false;
+    // 탑다운/쿼터뷰: 높이·각도·방향이 고정된 채 캐릭터를 따라간다
+    if (this.top && this.mode !== 'free' && !this.forceFirst) {
+      const tp = this.top;
+      this.yaw = tp.yaw; this.pitch = tp.pitch;
+      const dd = this.dir();
+      const c = tp.center ? new THREE.Vector3(...tp.center) : focus; // center가 있으면 맵 전체를 고정해서 보여준다
+      this.cam.position.copy(c).addScaledVector(dd, -tp.dist);
+      this.cam.lookAt(c);
+      if (Math.abs(this.cam.fov - (tp.fov || 55)) > 0.1) { this.cam.fov = tp.fov || 55; this.cam.updateProjectionMatrix(); }
+      this.freePos.copy(this.cam.position);
+      return;
+    }
     const fov = this.zoom ? 14 : 70;
     if (Math.abs(this.cam.fov - fov) > 0.1) { this.cam.fov += (fov - this.cam.fov) * Math.min(1, dt * 14); this.cam.updateProjectionMatrix(); }
     const d = this.dir();

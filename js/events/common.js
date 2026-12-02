@@ -92,19 +92,19 @@ export function emissiveMat(color, intensity = 0) {
 export const lerp = THREE.MathUtils.lerp;
 export const clamp = THREE.MathUtils.clamp;
 
-// 앉는 종목용 식당: 한 줄로 놓인 의자와 긴 식탁 (모두 +Z 방향을 본다)
+// 앉는 종목용 식당: 뒤쪽 벽에 붙은 한 줄 의자와 그 앞 긴 식탁. 모두 카메라(-Z) 쪽을 보고 앉는다
 export function diningRow(ctx, { z = 0, spacing = 1.25 } = {}) {
   const { world, mat } = ctx;
   const n = Math.max(ctx.count, 1);
   const x0 = -((n - 1) * spacing) / 2;
   const seats = [];
   const wood = new THREE.MeshStandardMaterial({ color: 0x3a2a1c, roughness: 0.9 });
-  world.box(0, 0.74, z + 0.62, n * spacing + 1, 0.06, 0.8, wood);           // 식탁 상판
-  for (const sx of [-1, 1]) world.box(sx * (n * spacing / 2 + 0.3), 0.37, z + 0.62, 0.08, 0.74, 0.7, mat.rust, { collide: false });
+  world.box(0, 0.74, z - 0.62, n * spacing + 1, 0.06, 0.8, wood);           // 식탁 상판
+  for (const sx of [-1, 1]) world.box(sx * (n * spacing / 2 + 0.3), 0.37, z - 0.62, 0.08, 0.74, 0.7, mat.rust, { collide: false });
   for (let i = 0; i < n; i++) {
     const x = x0 + i * spacing;
-    world.box(x, 0.22, z - 0.12, 0.48, 0.44, 0.46, mat.metal, { collide: false });   // 의자
-    world.box(x, 0.75, z - 0.37, 0.48, 0.62, 0.05, mat.metal, { collide: false });   // 등받이
+    world.box(x, 0.22, z + 0.12, 0.48, 0.44, 0.46, mat.metal, { collide: false });   // 의자
+    world.box(x, 0.75, z + 0.37, 0.48, 0.62, 0.05, mat.metal, { collide: false });   // 등받이
     seats.push(new THREE.Vector3(x, 0, z));
   }
   return seats;
@@ -112,5 +112,13 @@ export function diningRow(ctx, { z = 0, spacing = 1.25 } = {}) {
 
 export function seatSpawn(ctx, i, { z = 0, spacing = 1.25 } = {}) {
   const n = Math.max(ctx.count, 1);
-  return { pos: [-((n - 1) * spacing) / 2 + Math.min(i, n - 1) * spacing, 0, z], yaw: 0 };
+  return { pos: [-((n - 1) * spacing) / 2 + Math.min(i, n - 1) * spacing, 0, z], yaw: Math.PI };
+}
+
+// 앉은 줄 전체를 정면에서 보는 고정 카메라
+export function rowCamera(ctx, { z = 0, spacing = 1.25, height = 2.3, extra = 0 } = {}) {
+  const n = Math.max(ctx.count, 1);
+  const width = n * spacing + 1.5 + extra;
+  const dist = Math.max(3.2, width * 0.75);
+  return { pos: new THREE.Vector3(0, height, z - dist), look: new THREE.Vector3(0, 0.95, z), fov: 55 };
 }

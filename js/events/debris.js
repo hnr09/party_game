@@ -5,6 +5,7 @@ import { spawnCircle } from './common.js';
 const N = 9; const STEP = 3.0; const SIZE = 2.6; const SHAKE = 0.85;
 
 export default {
+  view: 'top', topView: { dist: 33, pitch: -1.12, yaw: 0, center: [0, 0, 0.5] },
   killY: -10,
   build(ctx) {
     const { world, mat, rng } = ctx;

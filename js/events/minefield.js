@@ -6,6 +6,7 @@ const LEN = 120; const W = 10;
 const harvesterZ = (t) => -5 + Math.max(0, t - 4) * 1.45;
 
 export default {
+  view: 'top', topView: { dist: 13, pitch: -1.05, yaw: 0 },
   build(ctx) {
     const { world, mat, rng } = ctx;
     world.atmosphere({ fog: 0x0b0907, density: 0.04, ambient: 0x2b2420, ambientI: 0.5 });
@@ -86,5 +87,18 @@ export default {
     m.gone = true; m.m.visible = false;
     ctx.fx.explosion(m.p.clone());
     ctx.sfx.explosion(ctx.vol(m.p));
+    // 범위 피해: 밟은 사람이 아니어도 가까이 있으면 휘말린다
+    const { local } = ctx;
+    if (msg.id !== ctx.myId && localActive(ctx)) {
+      const d = Math.hypot(local.pos.x - m.p.x, local.pos.z - m.p.z);
+      if (d < 1.3) ctx.kill('지뢰 폭발에 휘말림');
+      else if (d < 2.4) { if (local.legs) { local.legs = false; ctx.center('폭발에 다리를 잃었다 — 기어가라', 3); } else ctx.kill('지뢰 폭발에 휘말림'); }
+    }
+  },
+
+  // 시체는 밟고 지나갈 수 없다
+  onDeath(ctx, id, pos) {
+    const b = ctx.world.box(pos.x, 0.25, pos.z, 0.9, 0.5, 1.4, ctx.mat.dark, { cast: false });
+    b.visible = false;
   },
 };
