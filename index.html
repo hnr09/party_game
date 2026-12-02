@@ -56,7 +56,11 @@
       <label>그래픽 품질
         <select id="gfxQ"><option value="high">높음</option><option value="mid">보통</option><option value="low">낮음 (렉 감소)</option></select>
       </label>
-      <label class="chk"><input type="checkbox" id="gfxBat"> 배터리 절약 (초당 30프레임)</label>
+      <label>프레임 제한 (낮을수록 배터리 절약) <b id="fpsVal" class="fpsval"></b>
+        <input type="range" id="gfxFps" min="30" max="135" step="15">
+      </label>
+      <button id="gfxAuto" class="small">⚙ 내 기기에 맞게 자동 설정</button>
+      <p id="gfxAutoMsg" class="hint"></p>
     </div>
     <button id="inviteBtn" class="small">초대 링크 복사</button>
     <button id="lobbyToggle" class="small">패널 숨기기 (Tab)</button>

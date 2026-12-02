@@ -188,3 +188,11 @@ body.touch #feed div { font-size: 12px; }
 body.lowfx #game canvas { filter: none; }
 body.lowfx #grain { display: none; }
 body.lowfx .panel, body.lowfx #hudCard, body.lowfx #hudTop .ht-row, body.lowfx #feed div, body.lowfx #joy, body.lowfx #menuBtn { backdrop-filter: none; -webkit-backdrop-filter: none; }
+
+/* 프레임 제한 슬라이더 */
+.fpsval { float: right; color: var(--amber); font-family: var(--mono); }
+input[type=range] { -webkit-appearance: none; appearance: none; padding: 0; height: 28px; background: transparent; border: none; box-shadow: none; }
+input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.14); }
+input[type=range]::-moz-range-track { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.14); }
+input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%; background: var(--blood2); border: 2px solid #fbe9dc; box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
+input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--blood2); border: 2px solid #fbe9dc; }

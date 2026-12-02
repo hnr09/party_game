@@ -34,7 +34,11 @@ setupTouch(input, world.renderer.domElement);
 /* ---------------- 그래픽 설정 (렉 감소 / 배터리 절약) ---------------- */
 const GFX = (() => {
   let saved = null; try { saved = JSON.parse(localStorage.getItem('pg_gfx') || 'null'); } catch { /* */ }
-  return saved || { q: isTouch ? 'mid' : 'high', battery: false };
+  const g = saved || { q: isTouch ? 'mid' : 'high' };
+  // fps: 0 = 제한 없음. 예전 '배터리 절약(30)' 설정은 45로 옮긴다
+  if (g.fps == null) g.fps = g.battery ? 45 : 0;
+  delete g.battery;
+  return g;
 })();
 function applyGfx(full = true) {
   const r = world.renderer;
@@ -432,12 +436,18 @@ function drawGrain() {
 const clock = new THREE.Clock();
 let elapsed = 0; let grainT = 0;
 let lastFrameT = 0;
+let benchFrames = null;
 function frame(now = performance.now()) {
   requestAnimationFrame(frame);
-  // 배터리 절약: 초당 30프레임으로 제한
-  if (GFX.battery && now - lastFrameT < 32) return;
-  lastFrameT = now;
-  const dt = Math.min(clock.getDelta(), 0.05);
+  // 프레임 제한: 목표 간격마다 한 번씩 그린다 (간격을 누적해 들쭉날쭉하지 않게)
+  if (GFX.fps) {
+    const iv = 1000 / GFX.fps;
+    if (now - lastFrameT < iv - 2) return;
+    lastFrameT = now - lastFrameT > iv * 3 ? now : lastFrameT + iv;
+  }
+  const dtRaw = clock.getDelta();
+  if (benchFrames) benchFrames.push(dtRaw);
+  const dt = Math.min(dtRaw, 0.05);
   elapsed += dt;
   if (S.ctx && S.ev) {
     const ctx = S.ctx;
@@ -582,9 +592,49 @@ $('#inviteBtn').onclick = async () => {
   try { await navigator.clipboard.writeText(url); $('#inviteBtn').textContent = '복사됨!'; } catch { prompt('이 링크를 보내세요', url); }
   setTimeout(() => { $('#inviteBtn').textContent = '초대 링크 복사'; }, 1500);
 };
-$('#gfxQ').value = GFX.q; $('#gfxBat').checked = GFX.battery;
+$('#gfxQ').value = GFX.q;
+const fpsUI = () => { $('#gfxFps').value = GFX.fps || 135; $('#fpsVal').textContent = GFX.fps ? `${GFX.fps}fps` : '제한 없음'; };
+fpsUI();
 $('#gfxQ').onchange = () => { GFX.q = $('#gfxQ').value; applyGfx(); tuneLights(); };
-$('#gfxBat').onchange = () => { GFX.battery = $('#gfxBat').checked; applyGfx(false); };
+$('#gfxFps').oninput = () => { const v = Number($('#gfxFps').value); GFX.fps = v >= 135 ? 0 : v; fpsUI(); };
+$('#gfxFps').onchange = () => applyGfx(false);
+
+// 자동 설정: 기기 정보 + 2.5초 동안 실제 프레임 측정으로 품질과 프레임 제한을 고른다
+function gpuName() {
+  try {
+    const gl = world.renderer.getContext(); const ext = gl.getExtension('WEBGL_debug_renderer_info');
+    return String(ext ? gl.getParameter(ext.UNMASKED_RENDERER_WEBGL) : gl.getParameter(gl.RENDERER));
+  } catch { return ''; }
+}
+$('#gfxAuto').onclick = () => {
+  const btn = $('#gfxAuto'); const msg = $('#gfxAutoMsg');
+  btn.disabled = true; msg.textContent = '측정 중… (2.5초)';
+  // 가장 무거운 설정에서 측정
+  const prev = { ...GFX }; GFX.q = 'high'; GFX.fps = 0; applyGfx(); tuneLights();
+  setTimeout(() => {
+    benchFrames = [];
+    setTimeout(() => {
+      const f = benchFrames.slice().sort((a, b) => a - b); benchFrames = null;
+      if (f.length < 10) { Object.assign(GFX, prev); applyGfx(); btn.disabled = false; msg.textContent = '측정 실패 — 화면을 켠 상태에서 다시 눌러 주세요'; return; }
+      const med = f[Math.floor(f.length / 2)], p90 = f[Math.floor(f.length * 0.9)];
+      const fpsMed = 1 / med, fps90 = 1 / p90;            // 보통 프레임 / 끊길 때 프레임
+      const cores = navigator.hardwareConcurrency || 4, mem = navigator.deviceMemory || 4;
+      const gpu = gpuName(); const weakGpu = /Mali-[4T]|Adreno \(?TM\)? ?[3-5]\d\d|PowerVR|Intel\(R\) HD|SwiftShader|llvmpipe/i.test(gpu);
+      // 점수: 실제 측정을 가장 크게 반영하고, 기기 정보로 보정
+      let score = Math.min(fpsMed, 120) * 0.7 + Math.min(fps90, 120) * 0.3;
+      if (cores <= 4) score -= 6; if (mem <= 3) score -= 6; if (weakGpu) score -= 10; if (isTouch) score -= 4;
+      let q, fps;
+      if (score >= 55) { q = 'high'; fps = isTouch ? 60 : 0; }
+      else if (score >= 42) { q = isTouch ? 'mid' : 'high'; fps = 60; }
+      else if (score >= 30) { q = 'mid'; fps = 45; }
+      else { q = 'low'; fps = score >= 20 ? 45 : 30; }
+      GFX.q = q; GFX.fps = fps; applyGfx(); tuneLights();
+      $('#gfxQ').value = q; fpsUI();
+      btn.disabled = false;
+      msg.textContent = `측정 ${Math.round(fpsMed)}fps (끊길 때 ${Math.round(fps90)}) · 코어 ${cores} → 품질 ${({ high: '높음', mid: '보통', low: '낮음' })[q]}, ${fps ? fps + 'fps' : '제한 없음'}`;
+    }, 2500);
+  }, 600); // 설정이 적용되고 셰이더가 준비될 시간
+};
 $('#lobbyToggle').onclick = () => $('#lobby').classList.add('hidden');
 $('#menuBtn').onclick = () => { if (S.phase !== 'join') $('#lobby').classList.toggle('hidden'); };
 
