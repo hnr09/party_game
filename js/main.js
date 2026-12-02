@@ -3,7 +3,8 @@ import { EVENTS, EVENT_BY_ID, mulberry32, DIFF_BY_ID } from '../shared/events.js
 import { openConnection } from './net.js';
 import { World } from './world.js';
 import { Input, LocalPlayer, CameraRig } from './player.js';
-import { Avatar, loadAvatarAssets } from './avatar.js';
+import { Avatar, loadAvatarAssets, HATS, EMOTES } from './avatar.js';
+import { PLAYER_COLORS } from '../shared/events.js';
 import { Gore, goreOf, setGoreQuality } from './gore.js';
 import { initAudio, sfx, drone, vol } from './audio.js';
 import { FX } from './fx.js';
@@ -103,7 +104,8 @@ function onMessage(m) {
     case 'welcome':
       S.myId = m.id; S.room = m.room; S.clockOffset = m.serverTime - Date.now();
       $('#join').classList.add('hidden'); $('#lobby').classList.remove('hidden');
-      $('#roomCode').textContent = `#${m.room}`;
+      $('#roomCode').textContent = m.room;
+      sendLook();
       history.replaceState(null, '', `?room=${m.room}`);
       enterLobby();
       // ?auto=1&event=<id> : 자동 입장 후 해당 종목 바로 시작 (연습/테스트용)
@@ -136,9 +138,14 @@ function onMessage(m) {
       break;
     }
     case 'push': onPush(m); break;
-    case 'finish': feed(`✓ ${nameOf(m.id)} 생존`, '#8fb27b'); break;
+    case 'finish': (m.id === S.myId ? S.localAvatar : S.remotes.get(m.id)?.avatar)?.playEmote('wave'); feed(`✓ ${nameOf(m.id)} 생존`, '#8fb27b'); break;
     case 'roundEnd': endRound(m); break;
     case 'turnEnd': showTurnEnd(m); break;
+    case 'emote': {
+      const av = m.id === S.myId ? S.localAvatar : S.remotes.get(m.id)?.avatar;
+      av?.playEmote(m.e);
+      break;
+    }
     case 'final': showFinal(m.ranking); break;
     case 'leave': { const r = S.remotes.get(m.id); if (r) { world.scene.remove(r.avatar.group); S.remotes.delete(m.id); } break; }
     case 'chat': feed(`${m.name}: ${m.text}`); break;
@@ -190,8 +197,12 @@ function onLobby(m) {
   S.players = m.players; S.host = m.host;
   const me = m.players.find((p) => p.id === S.myId);
   if (me) S.myColor = me.color;
+  const HAT_ICO = { none: '', tophat: '🎩', hardhat: '⛑', cone: '🚧', bucket: '🪣', gasmask: '😷', crown: '👑', antenna: '📡', paperbag: '🛍', halo: '😇' };
+  $('#pcount').textContent = `${m.players.length} / 8`;
   $('#plist').innerHTML = m.players.map((p) =>
-    `<li><span class="sw" style="background:${p.color}"></span>${esc(p.name)}${p.id === m.host ? ' ★' : ''}${p.id === S.myId ? ' (나)' : ''}${p.dc ? ' (끊김)' : ''}<span class="sc">${p.score}점</span></li>`).join('');
+    `<li class="${p.id === S.myId ? 'me' : ''} ${p.dc ? 'dc' : ''}" style="--pc:${p.color}"><span class="sw" style="background:${p.color};color:${p.color}"></span><span class="hat-ico">${HAT_ICO[p.hat] || ''}</span>${esc(p.name)}
+      ${p.id === m.host ? '<span class="tag">방장</span>' : ''}${p.id === S.myId ? '<span class="tag">나</span>' : ''}${p.dc ? '<span class="tag">끊김</span>' : ''}<span class="sc">${p.score}점</span></li>`).join('');
+  renderPickers();
   const isHost = m.host === S.myId;
   $('#hostCtl').classList.toggle('hidden', !isHost || m.state !== 'lobby');
   $('#waitHost').classList.toggle('hidden', isHost || m.state !== 'lobby');
@@ -201,10 +212,40 @@ function onLobby(m) {
     if (p.id === S.myId || S.remotes.has(p.id)) continue;
     const av = new Avatar(p.color, p.name);
     world.scene.add(av.group);
+    av.setHat(p.hat);
     S.remotes.set(p.id, { id: p.id, name: p.name, avatar: av, pos: new THREE.Vector3(0, -50, 0), target: new THREE.Vector3(0, -50, 0),
       yaw: 0, flags: 0, alive: true, seen: false, speed: 0 });
   }
   if (!S.localAvatar && me) { S.localAvatar = new Avatar(me.color, me.name); world.scene.add(S.localAvatar.group); S.localAvatar.tag.visible = false; S.localAvatar.isLocal = true; }
+  // 꾸미기 변경 반영
+  for (const p of m.players) {
+    const av = p.id === S.myId ? S.localAvatar : S.remotes.get(p.id)?.avatar;
+    if (!av) continue;
+    if (av.hatId !== (p.hat || 'none')) av.setHat(p.hat || 'none');
+    av.setColor(p.color);
+  }
+}
+
+// 꾸미기: 저장값
+const LOOK = (() => { try { return JSON.parse(localStorage.getItem('pg_look') || '{}'); } catch { return {}; } })();
+function saveLook() { try { localStorage.setItem('pg_look', JSON.stringify(LOOK)); } catch { /* */ } }
+function sendLook() { send({ t: 'skin', hat: LOOK.hat || 'none', color: LOOK.color }); }
+function renderPickers() {
+  const me = S.players.find((p) => p.id === S.myId); if (!me) return;
+  const taken = new Set(S.players.filter((p) => p.id !== S.myId).map((p) => p.color));
+  $('#colorPick').innerHTML = PLAYER_COLORS.map((c) => `<button data-c="${c}" style="--c:${c}" class="${c === me.color ? 'sel' : ''} ${taken.has(c) ? 'taken' : ''}" aria-label="색"></button>`).join('');
+  const ICO = { none: '🚫', tophat: '🎩', hardhat: '⛑', cone: '🚧', bucket: '🪣', gasmask: '😷', crown: '👑', antenna: '📡', paperbag: '🛍', halo: '😇' };
+  $('#hatPick').innerHTML = HATS.map((h) => `<button data-h="${h.id}" class="${(me.hat || 'none') === h.id ? 'sel' : ''}"><i>${ICO[h.id]}</i>${h.name}</button>`).join('');
+}
+const EMO_ICO = { dance: '💃', wave: '👋', talk: '💬', punch: '👊', magic: '✨', sit: '🪑' };
+$('#emotePick').innerHTML = EMOTES.map((e, i) => `<button data-e="${e.id}"><i>${EMO_ICO[e.id]}</i>${i + 1} ${e.name}</button>`).join('');
+$('#colorPick').addEventListener('click', (e) => { const b = e.target.closest('button[data-c]'); if (!b || b.classList.contains('taken')) return; LOOK.color = b.dataset.c; saveLook(); sendLook(); });
+$('#hatPick').addEventListener('click', (e) => { const b = e.target.closest('button[data-h]'); if (!b) return; LOOK.hat = b.dataset.h; saveLook(); sendLook(); });
+$('#emotePick').addEventListener('click', (e) => { const b = e.target.closest('button[data-e]'); if (b) doEmote(b.dataset.e); });
+function doEmote(id) {
+  const canEmote = S.phase === 'lobby' || S.phase === 'result' || S.spectate || !local.alive || local.finished;
+  if (!canEmote) return;
+  send({ t: 'emote', e: id });
 }
 const esc = (s) => String(s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
 
@@ -400,6 +441,8 @@ function showTurnEnd(m) {
 }
 
 function showFinal(ranking) {
+  // 1위는 자동으로 승리의 춤
+  setTimeout(() => { const w = ranking[0]; const av = w && (w.id === S.myId ? S.localAvatar : S.remotes.get(w.id)?.avatar); av?.playEmote('dance'); }, 900);
   const rows = ranking.map((r, i) => `<tr><td>${i + 1}</td><td style="color:${r.color}">${esc(r.name)}</td><td>${r.score}점</td></tr>`).join('');
   $('#result').classList.remove('wide');
   $('#result').innerHTML = `<h2>최종 생존 기록</h2><table>${rows}</table><button id="closeRes">대기실로</button>`;
@@ -561,6 +604,7 @@ function frame(now = performance.now()) {
   $('#stamina .track > div').style.width = `${local.stamina * 100}%`;
   $('#stamina').classList.toggle('low', local.stamina < 0.25);
   $('#stamina').classList.toggle('hidden', local.frozen && local.stamina > 0.99);
+  for (let i = 0; i < EMOTES.length; i++) if (input.hit(`Digit${i + 1}`) && (S.phase === 'lobby' || S.phase === 'result' || S.spectate)) doEmote(EMOTES[i].id);
   if (input.hit('Tab') && S.phase !== 'join') $('#lobby').classList.toggle('hidden');
   fx.update(dt);
   gore.update(dt);

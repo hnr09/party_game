@@ -38,40 +38,65 @@
 
   <!-- 로비 -->
   <section id="lobby" class="panel hidden">
-    <h2>대기실 <span id="roomCode"></span></h2>
-    <ul id="plist"></ul>
-    <div id="hostCtl" class="hidden">
-      <label>라운드 수
-        <select id="rounds">
-          <option value="5">5</option><option value="8" selected>8</option>
-          <option value="12">12</option><option value="21">21 (전 종목)</option>
-        </select>
-      </label>
-      <label>난이도
-        <select id="diff">
-          <option value="easy">쉬움</option><option value="normal" selected>보통</option>
-          <option value="hard">어려움</option><option value="hell">지옥</option>
-        </select>
-      </label>
+    <div class="lob-head">
+      <div class="lob-plate"><span class="neon-sm" data-text="대기실">대기실</span></div>
+      <div class="lob-room"><small>방 코드</small><b id="roomCode"></b></div>
+      <button id="inviteBtn" class="chip">🔗 초대 링크</button>
+    </div>
+
+    <div class="lob-sec">
+      <div class="sec-title">수감자 <span id="pcount"></span></div>
+      <ul id="plist"></ul>
+    </div>
+
+    <details class="lob-sec" id="skinBox" open>
+      <summary class="sec-title">꾸미기</summary>
+      <div class="pick-label">죄수복 색</div>
+      <div id="colorPick" class="swatches"></div>
+      <div class="pick-label">모자</div>
+      <div id="hatPick" class="hats"></div>
+      <div class="pick-label">감정 표현 <small>(대기실·관전 중, 숫자키 1~6)</small></div>
+      <div id="emotePick" class="emotes"></div>
+    </details>
+
+    <div class="lob-sec hidden" id="hostCtl">
+      <div class="sec-title">처형 설정 <small>방장</small></div>
+      <div class="grid2">
+        <label>라운드 수
+          <select id="rounds">
+            <option value="5">5</option><option value="8" selected>8</option>
+            <option value="12">12</option><option value="21">21</option><option value="31">31 (전 종목)</option>
+          </select>
+        </label>
+        <label>난이도
+          <select id="diff">
+            <option value="easy">쉬움</option><option value="normal" selected>보통</option>
+            <option value="hard">어려움</option><option value="hell">지옥</option>
+          </select>
+        </label>
+      </div>
       <label>종목 하나만 연습
         <select id="single"><option value="">— 무작위 —</option></select>
       </label>
-      <button id="startBtn">처형 시작</button>
+      <button id="startBtn" class="big">처형 시작</button>
     </div>
-    <p id="waitHost" class="hint">방장이 시작하기를 기다리는 중…</p>
-    <p class="hint">대기실 안에서도 걸어다닐 수 있습니다. 화면을 클릭하면 마우스가 잠깁니다.</p>
-    <div id="gfxCtl">
-      <label>그래픽 품질
-        <select id="gfxQ"><option value="high">높음</option><option value="mid">보통</option><option value="low">낮음 (렉 감소)</option></select>
-      </label>
-      <label>프레임 제한 (낮을수록 배터리 절약) <b id="fpsVal" class="fpsval"></b>
-        <input type="range" id="gfxFps" min="30" max="135" step="15">
-      </label>
-      <button id="gfxAuto" class="small">⚙ 내 기기에 맞게 자동 설정</button>
-      <p id="gfxAutoMsg" class="hint"></p>
-    </div>
-    <button id="inviteBtn" class="small">초대 링크 복사</button>
-    <button id="lobbyToggle" class="small">패널 숨기기 (Tab)</button>
+    <p id="waitHost" class="wait">방장이 시작하기를 기다리는 중…</p>
+
+    <details class="lob-sec" id="gfxBox">
+      <summary class="sec-title">그래픽 설정</summary>
+      <div id="gfxCtl">
+        <label>그래픽 품질
+          <select id="gfxQ"><option value="high">높음</option><option value="mid">보통</option><option value="low">낮음 (렉 감소)</option></select>
+        </label>
+        <label>프레임 제한 (낮을수록 배터리 절약) <b id="fpsVal" class="fpsval"></b>
+          <input type="range" id="gfxFps" min="30" max="135" step="15">
+        </label>
+        <button id="gfxAuto" class="small">⚙ 내 기기에 맞게 자동 설정</button>
+        <p id="gfxAutoMsg" class="hint"></p>
+      </div>
+    </details>
+    <p class="hint">대기실에서도 걸어다닐 수 있습니다. 화면을 클릭하면 마우스가 잠깁니다.</p>
+    <button id="lobbyToggle" class="small">패널 접기 (Tab)</button>
   </section>
 
   <!-- 라운드 소개 -->

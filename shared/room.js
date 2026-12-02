@@ -10,6 +10,8 @@ function shuffle(arr) {
   return arr;
 }
 
+const cleanHat = (h) => (typeof h === 'string' && /^[a-z]{2,12}$/.test(h) ? h : 'none');
+
 export class Room {
   constructor(code, onEmpty = () => {}) {
     this.code = code; this.onEmpty = onEmpty;
@@ -25,7 +27,7 @@ export class Room {
   lobbyState() {
     return {
       t: 'lobby', host: this.host, state: this.state, diff: this.diff, roundIdx: this.roundIdx, totalRounds: this.queue.length,
-      players: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, score: p.score, dc: !!p.dc })),
+      players: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, score: p.score, dc: !!p.dc, hat: p.hat || 'none' })),
     };
   }
 
@@ -48,7 +50,7 @@ export class Room {
     if (this.players.size >= MAX_PLAYERS) { this.send(conn, { t: 'error', msg: '방이 가득 찼습니다 (최대 8명).' }); return null; }
     const used = new Set([...this.players.values()].map((p) => p.color));
     const color = PLAYER_COLORS.find((c) => !used.has(c)) || PLAYER_COLORS[0];
-    const me = { id: this.nextId++, conn, name: String(msg.name || '무명').slice(0, 14), color, score: 0, token: Math.random().toString(36).slice(2) + Date.now().toString(36) };
+    const me = { id: this.nextId++, conn, name: String(msg.name || '무명').slice(0, 14), color, score: 0, hat: cleanHat(msg.hat), token: Math.random().toString(36).slice(2) + Date.now().toString(36) };
     this.players.set(me.id, me);
     // 방장이 없거나 끊긴 상태면 새로 온 사람이 방장
     if (!this.host || !this.players.get(this.host) || this.players.get(this.host).dc) this.host = me.id;
@@ -69,6 +71,8 @@ export class Room {
       case 's': this.broadcast({ t: 's', id: me.id, p: msg.p, y: msg.y, a: msg.a }, me.conn); break;
       case 'ev': this.broadcast({ t: 'ev', id: me.id, d: msg.d, st: Date.now() }); break;
       case 'push': this.broadcast({ t: 'push', id: me.id, to: Number(msg.to) || null, d: Array.isArray(msg.d) ? msg.d.slice(0, 2).map(Number) : [0, 1] }); break;
+      case 'skin': me.hat = cleanHat(msg.hat); if (PLAYER_COLORS.includes(msg.color) && ![...this.players.values()].some((p) => p !== me && p.color === msg.color)) me.color = msg.color; this.broadcast(this.lobbyState()); break;
+      case 'emote': this.broadcast({ t: 'emote', id: me.id, e: String(msg.e || '').slice(0, 12) }); break;
       case 'chat': this.broadcast({ t: 'chat', id: me.id, name: me.name, text: String(msg.text || '').slice(0, 120) }); break;
       case 'start':
         if (this.host === me.id && this.state === 'lobby') {

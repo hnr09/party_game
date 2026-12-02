@@ -37,15 +37,45 @@ export const PARTS = {
 };
 const PART_SIZE = { head: [0.13, 0.13], armL: [0.06, 0.55], armR: [0.06, 0.55], legL: [0.08, 0.8], legR: [0.08, 0.8], torso: [0.2, 0.75] };
 
+// ---- 모자(스킨) ----
+export const HATS = [
+  { id: 'none', name: '없음' }, { id: 'tophat', name: '실크햇' }, { id: 'hardhat', name: '안전모' }, { id: 'cone', name: '교통콘' },
+  { id: 'bucket', name: '양동이' }, { id: 'gasmask', name: '방독면' }, { id: 'crown', name: '녹슨 왕관' }, { id: 'antenna', name: '실험 헬멧' },
+  { id: 'paperbag', name: '종이봉투' }, { id: 'halo', name: '전구 고리' },
+];
+export const EMOTES = [
+  { id: 'dance', name: '춤', clip: 'Dance_Loop', loop: true }, { id: 'wave', name: '손짓', clip: 'Interact', loop: false },
+  { id: 'talk', name: '수다', clip: 'Idle_Talking_Loop', loop: true }, { id: 'punch', name: '주먹', clip: 'Punch_Jab', loop: false },
+  { id: 'magic', name: '주문', clip: 'Spell_Simple_Idle_Loop', loop: true }, { id: 'sit', name: '앉기', clip: 'Sitting_Idle_Loop', loop: true },
+];
+function makeHat(id) {
+  const g = new THREE.Group();
+  const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...o });
+  const add = (geo, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
+  switch (id) {
+    case 'tophat': { const k = M(0x151313); add(new THREE.CylinderGeometry(0.2, 0.2, 0.02, 20), k, 0, 0.02); add(new THREE.CylinderGeometry(0.12, 0.13, 0.26, 20), k, 0, 0.15); add(new THREE.CylinderGeometry(0.131, 0.131, 0.04, 20), M(0x7a1a14), 0, 0.06); break; }
+    case 'hardhat': { const y = M(0xe8b020, { roughness: 0.4 }); const d = add(new THREE.SphereGeometry(0.15, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), y, 0, 0.02); d.scale.set(1, 0.85, 1.1); add(new THREE.CylinderGeometry(0.19, 0.19, 0.015, 20), y, 0, 0.02, 0.02); break; }
+    case 'cone': { add(new THREE.ConeGeometry(0.15, 0.42, 16), M(0xff6a10), 0, 0.22); add(new THREE.CylinderGeometry(0.095, 0.11, 0.07, 16), M(0xf0f0e8), 0, 0.17); add(new THREE.BoxGeometry(0.3, 0.025, 0.3), M(0x222222), 0, 0.01); break; }
+    case 'bucket': { add(new THREE.CylinderGeometry(0.15, 0.18, 0.26, 16, 1, true), M(0x8a9096, { metalness: 0.7, roughness: 0.35, side: THREE.DoubleSide }), 0, 0.06); add(new THREE.CylinderGeometry(0.15, 0.15, 0.01, 16), M(0x6a7076, { metalness: 0.7 }), 0, 0.19); break; }
+    case 'gasmask': { const k = M(0x2a2a26); add(new THREE.SphereGeometry(0.1, 12, 8), k, 0, -0.08, 0.1).scale.set(1, 0.9, 0.7); add(new THREE.CylinderGeometry(0.05, 0.05, 0.08, 12).rotateX(Math.PI / 2), M(0x4a4a42), 0, -0.13, 0.19); for (const x of [-0.05, 0.05]) add(new THREE.CylinderGeometry(0.035, 0.035, 0.02, 12).rotateX(Math.PI / 2), M(0xc8d8c0, { emissive: 0x203020 }), x, -0.03, 0.155); break; }
+    case 'crown': { const gold = M(0xb08a30, { metalness: 0.8, roughness: 0.35 }); add(new THREE.CylinderGeometry(0.13, 0.13, 0.07, 16, 1, true), M(0xb08a30, { metalness: 0.8, roughness: 0.35, side: THREE.DoubleSide }), 0, 0.05); for (let i = 0; i < 6; i++) { const a = (i / 6) * Math.PI * 2; add(new THREE.ConeGeometry(0.025, 0.07, 6), gold, Math.cos(a) * 0.13, 0.12, Math.sin(a) * 0.13); } add(new THREE.SphereGeometry(0.02, 8, 6), M(0xc02020, { emissive: 0x400000 }), 0, 0.05, 0.13); break; }
+    case 'antenna': { const r = M(0xa02a20, { roughness: 0.4 }); const d = add(new THREE.SphereGeometry(0.15, 18, 10, 0, Math.PI * 2, 0, Math.PI / 2), r, 0, 0.0); d.scale.set(1, 0.8, 1.05); for (const x of [-0.08, 0.08]) { add(new THREE.CylinderGeometry(0.006, 0.006, 0.2, 6), M(0xb0b0b0, { metalness: 0.8 }), x, 0.2, 0); add(new THREE.SphereGeometry(0.02, 8, 6), M(0xff3020, { emissive: 0xff2010, emissiveIntensity: 1.5 }), x, 0.3, 0); } break; }
+    case 'paperbag': { add(new THREE.BoxGeometry(0.3, 0.36, 0.3), M(0xb89a6a, { roughness: 1 }), 0, -0.05); for (const x of [-0.06, 0.06]) add(new THREE.BoxGeometry(0.05, 0.035, 0.01), M(0x050505), x, -0.02, 0.152); break; }
+    case 'halo': { add(new THREE.TorusGeometry(0.13, 0.015, 8, 24).rotateX(Math.PI / 2), M(0xfff0b0, { emissive: 0xffd060, emissiveIntensity: 1.6 }), 0, 0.22); break; }
+  }
+  return g;
+}
+
 export class Avatar {
   constructor(color, name) {
     this.group = new THREE.Group();
     this.color = new THREE.Color(color);
     this.isLocal = false;
     this.ready = false;
+    this.name = name;
     this.tag = nameSprite(name, color); this.tag.position.y = 2.15; this.group.add(this.tag);
     this.severed = new Set();
-    this.cur = null; this.dead = false; this.deathKind = null;
+    this.cur = null; this.dead = false; this.deathKind = null; this.hatId = 'none'; this.hat = null; this.emote = null;
     this.wasAir = false; this.airT = 0; this.landT = 0; this.gestureT = 0; this.gestureName = null; this.shoveT = -1; this.staggerT = -1;
     this.handW = 0; this.handTarget = 0; this.props = []; this.downT = -1;
     if (asset) this.init(); else loadAvatarAssets().then(() => this.init());
@@ -76,6 +106,7 @@ export class Avatar {
     for (const n of ['Jump_Start', 'Jump_Land']) { const a = this.actions[n]; if (a) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } }
     this.ready = true;
     this.play('Idle_Loop', 0);
+    this.setHat(this.hatId);
   }
 
   play(name, fade = 0.2, timeScale = 1) {
@@ -90,7 +121,7 @@ export class Avatar {
 
   // 새 라운드: 몸을 원상복구
   revive() {
-    this.dead = false; this.deathKind = null; this.severed.clear(); this.wasAir = false; this.landT = 0;
+    this.dead = false; this.deathKind = null; this.severed.clear(); this.wasAir = false; this.landT = 0; this.emote = null;
     this.group.scale.set(1, 1, 1);
     if (!this.ready) return;
     this.cloth.color.copy(this.color).multiplyScalar(0.55).lerp(new THREE.Color(0x3a332a), 0.35);
@@ -102,6 +133,34 @@ export class Avatar {
   }
 
   sever(part) { this.severed.add(part); }
+
+  // 색(죄수복·이름표) 바꾸기
+  setColor(color) {
+    if (!color || this.color.getHexString() === new THREE.Color(color).getHexString()) return;
+    this.color = new THREE.Color(color);
+    if (this.cloth) this.cloth.color.copy(this.color).multiplyScalar(0.55).lerp(new THREE.Color(0x3a332a), 0.35);
+    const old = this.tag; const t = nameSprite(this.name, color); t.position.copy(old.position); t.visible = old.visible;
+    this.group.remove(old); this.group.add(t); this.tag = t;
+  }
+  // 머리 뼈에 모자를 씌운다
+  setHat(id = 'none') {
+    this.hatId = id;
+    if (!this.ready) return;
+    if (this.hat) { this.hat.parent?.remove(this.hat); this.hat = null; }
+    if (id === 'none') return;
+    const head = this.bones['DEF-head'] || this.bones[THREE.PropertyBinding.sanitizeNodeName('DEF-head')];
+    if (!head) return;
+    const h = makeHat(id); h.position.set(0, 0.2 / this.model.scale.x, 0.01 / this.model.scale.x); h.scale.setScalar(1 / this.model.scale.x);
+    head.add(h); this.hat = h;
+  }
+  // 감정 표현: 움직이면 끊긴다
+  playEmote(id) {
+    const e = EMOTES.find((x) => x.id === id); if (!e || !this.ready || this.dead) return;
+    this.emote = e; this.emoteT = e.loop ? 30 : 1.6;
+    const a = this.actions[e.clip]; if (!a) return;
+    a.setLoop(e.loop ? THREE.LoopRepeat : THREE.LoopOnce, Infinity); a.clampWhenFinished = !e.loop;
+    this.cur = null; this.play(e.clip, 0.25);
+  }
 
   // 오른손에 소품(젓가락, 담배 등)을 쥐어 준다
   holdProp(mesh) {
@@ -251,7 +310,10 @@ export class Avatar {
     if (!legs) { this.severed.add('legL'); this.severed.add('legR'); }
     if (!this.dead) {
       this.tag.visible = !this.isLocal;
-      if (this.gestureT > 0) { this.gestureT -= dt; this.wasAir = air; }
+      if (this.emote && (speed > 0.6 || air || crouch || !legs || seated)) this.emote = null;
+      if (this.emote) { this.emoteT -= dt; if (this.emoteT <= 0) this.emote = null; }
+      if (this.emote) { /* 감정 표현 재생 중 */ }
+      else if (this.gestureT > 0) { this.gestureT -= dt; this.wasAir = air; }
       else if (seated && legs) { this.play('Sitting_Idle_Loop', 0.3); this.model.position.y = 0; }
       else if (!legs) { this.play('Swim_Fwd_Loop', 0.25, Math.max(0.4, speed / 1.6)); this.model.position.y = -0.55; }
       else {
