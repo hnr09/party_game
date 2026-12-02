@@ -133,8 +133,6 @@ function tryShove() {
     best = r; bestD = dist;
   }
   const dir = best ? best.pos.clone().sub(local.pos).setY(0).normalize() : fwd;
-  // 밀 때 반 걸음 들어간다
-  if (local.onGround) { local.vel.x += fwd.x * 2.5; local.vel.z += fwd.z * 2.5; }
   send({ t: 'push', to: best ? best.id : null, d: [+dir.x.toFixed(2), +dir.z.toFixed(2)] });
 }
 
