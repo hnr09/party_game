@@ -106,16 +106,17 @@ function onMessage(m) {
 // 밀치기 수신: 민 사람은 밀기 동작, 맞은 사람은 날아간다
 function onPush(m) {
   const pusher = m.id === S.myId ? S.localAvatar : S.remotes.get(m.id)?.avatar;
-  pusher?.gesture('Push_Loop', 0.35, 2.2);
+  pusher?.shove();
   const pPos = m.id === S.myId ? local.pos : S.remotes.get(m.id)?.pos;
-  if (pPos) sfx.thud(vol(world.camera.position.distanceTo(pPos)) * 0.5);
-  if (!m.to) return;
+  const v = pPos ? vol(world.camera.position.distanceTo(pPos)) : 0.3;
+  if (!m.to) { sfx.swish(v); return; }
+  sfx.swish(v * 0.6); setTimeout(() => sfx.shoveHit(v), 70);
   if (m.to === S.myId) {
     if (!local.alive || local.finished) return;
     local.knock(m.d[0], m.d[1]);
     local.pushedBy = m.id; local.pushedAt = performance.now();
-    S.localAvatar?.gesture('Hit_Chest', 0.4, 1.4);
-  } else S.remotes.get(m.to)?.avatar.gesture('Hit_Chest', 0.4, 1.4);
+    S.localAvatar?.stagger();
+  } else S.remotes.get(m.to)?.avatar.stagger();
 }
 
 // 바로 앞의 생존자를 찾아 민다
@@ -132,6 +133,8 @@ function tryShove() {
     best = r; bestD = dist;
   }
   const dir = best ? best.pos.clone().sub(local.pos).setY(0).normalize() : fwd;
+  // 밀 때 반 걸음 들어간다
+  if (local.onGround) { local.vel.x += fwd.x * 2.5; local.vel.z += fwd.z * 2.5; }
   send({ t: 'push', to: best ? best.id : null, d: [+dir.x.toFixed(2), +dir.z.toFixed(2)] });
 }
 

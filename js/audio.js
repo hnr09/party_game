@@ -56,6 +56,8 @@ export const sfx = {
   hiss: (v = 1) => noiseHit({ dur: 1.2, freq: 3000, type: 'highpass', gain: 0.25, vol: v }),
   death: () => { tone({ freq: 160, dur: 1.6, type: 'sawtooth', gain: 0.25, slide: -120 }); noiseHit({ dur: 0.6, freq: 300, gain: 0.5 }); },
   success: () => { tone({ freq: 330, dur: 0.4, type: 'triangle', gain: 0.2 }); setTimeout(() => tone({ freq: 495, dur: 0.6, type: 'triangle', gain: 0.2 }), 180); },
+  swish: (v = 1) => noiseHit({ dur: 0.16, freq: 1800, q: 1.2, type: 'bandpass', gain: 0.35, vol: v }),
+  shoveHit: (v = 1) => { tone({ freq: 95, dur: 0.14, type: 'sine', gain: 0.55, slide: -40, vol: v }); noiseHit({ dur: 0.12, freq: 900, gain: 0.45, vol: v }); },
   tick: () => tone({ freq: 1000, dur: 0.03, type: 'sine', gain: 0.12 }),
   creak: () => tone({ freq: 90 + Math.random() * 40, dur: 0.7, type: 'sawtooth', gain: 0.07, slide: 30 }),
 };

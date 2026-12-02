@@ -46,7 +46,7 @@ export class Avatar {
     this.tag = nameSprite(name, color); this.tag.position.y = 2.15; this.group.add(this.tag);
     this.severed = new Set();
     this.cur = null; this.dead = false; this.deathKind = null;
-    this.wasAir = false; this.airT = 0; this.landT = 0; this.gestureT = 0; this.gestureName = null;
+    this.wasAir = false; this.airT = 0; this.landT = 0; this.gestureT = 0; this.gestureName = null; this.shoveT = -1; this.staggerT = -1;
     if (asset) this.init(); else loadAvatarAssets().then(() => this.init());
   }
 
@@ -95,11 +95,81 @@ export class Avatar {
     this.cloth.color.copy(this.color).multiplyScalar(0.55).lerp(new THREE.Color(0x3a332a), 0.35);
     this.cloth.emissive.setHex(0); this.joint.color.setHex(0x1c1a18);
     for (const b of Object.values(this.bones)) b.scale.set(1, 1, 1);
-    this.model.position.set(0, 0, 0); this.model.rotation.set(0, 0, 0);
+    this.model.position.set(0, 0, 0); this.model.rotation.set(0, 0, 0); this.shoveT = -1; this.staggerT = -1;
     this.cur?.stop(); this.cur = null; this.play('Idle_Loop', 0);
   }
 
   sever(part) { this.severed.add(part); }
+
+  // 두 손 밀치기: 지금 동작 위에 상체/팔을 덧씌운다
+  shove() { if (this.ready && !this.dead) this.shoveT = 0; }
+  // 밀려서 휘청임
+  stagger() { if (this.ready && !this.dead) this.staggerT = 0; }
+
+  // 뼈를 월드 기준 방향으로 돌린다(뼈 축 방향과 무관하게 동작). weight 0~1
+  aimBone(bone, child, dirWorld, weight) {
+    if (!bone || !child || weight <= 0) return;
+    const bp = new THREE.Vector3(), cp = new THREE.Vector3();
+    bone.getWorldPosition(bp); child.getWorldPosition(cp);
+    const cur = cp.sub(bp).normalize();
+    const q = new THREE.Quaternion().setFromUnitVectors(cur, dirWorld.clone().normalize());
+    q.slerp(new THREE.Quaternion(), 1 - weight);
+    const wb = bone.getWorldQuaternion(new THREE.Quaternion());
+    const wp = bone.parent.getWorldQuaternion(new THREE.Quaternion());
+    bone.quaternion.copy(wp.invert().multiply(q.multiply(wb)));
+    bone.updateMatrixWorld(true);
+  }
+  // 뼈를 월드 축 기준으로 angle만큼 회전
+  rotateBoneWorld(bone, axisWorld, angle) {
+    if (!bone || !angle) return;
+    const q = new THREE.Quaternion().setFromAxisAngle(axisWorld, angle);
+    const wb = bone.getWorldQuaternion(new THREE.Quaternion());
+    const wp = bone.parent.getWorldQuaternion(new THREE.Quaternion());
+    bone.quaternion.copy(wp.invert().multiply(q.multiply(wb)));
+    bone.updateMatrixWorld(true);
+  }
+
+  overlay(dt) {
+    const B = this.bones; const b = (n) => B[n] || B[THREE.PropertyBinding.sanitizeNodeName(n)];
+    this.group.updateMatrixWorld(true);
+    const qy = new THREE.Quaternion(); this.group.getWorldQuaternion(qy);
+    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(qy);
+    const right = new THREE.Vector3(-1, 0, 0).applyQuaternion(qy);
+    const down = new THREE.Vector3(0, -1, 0);
+    // 밀치기: 0~0.06 살짝 당김 → 0.06~0.13 내지름 → 0.13~0.22 유지 → 0.22~0.45 복귀
+    if (this.shoveT >= 0) {
+      const t = (this.shoveT += dt);
+      let w, lean;
+      if (t < 0.06) { w = 0.35 * (t / 0.06); lean = -0.12 * (t / 0.06); }
+      else if (t < 0.13) { const k = (t - 0.06) / 0.07; w = 0.35 + 0.65 * (1 - (1 - k) ** 3); lean = -0.12 + 0.62 * k; }
+      else if (t < 0.22) { w = 1; lean = 0.5; }
+      else if (t < 0.45) { const k = (t - 0.22) / 0.23; w = 1 - k * k * (3 - 2 * k); lean = 0.5 * w; }
+      else { this.shoveT = -1; w = 0; lean = 0; }
+      if (w > 0) {
+        this.rotateBoneWorld(b('DEF-spine.001'), right, -lean * 0.5);
+        this.rotateBoneWorld(b('DEF-spine.003'), right, -lean * 0.5);
+        for (const [side, sx] of [['L', 1], ['R', -1]]) {
+          // 팔은 앞으로, 살짝 아래·안쪽으로 → 두 손바닥이 가슴 앞에서 모이며 밀어낸다
+          const armDir = fwd.clone().addScaledVector(down, 0.1).addScaledVector(right, sx * 0.05);
+          this.aimBone(b(`DEF-upper_arm.${side}`), b(`DEF-forearm.${side}`), armDir, w);
+          this.aimBone(b(`DEF-forearm.${side}`), b(`DEF-hand.${side}`), fwd.clone().addScaledVector(right, sx * 0.08), w);
+          this.rotateBoneWorld(b(`DEF-hand.${side}`), right, -0.9 * w); // 손바닥을 세운다
+        }
+      }
+    }
+    // 휘청임: 뒤로 젖혀졌다가 0.5초에 걸쳐 돌아온다
+    if (this.staggerT >= 0) {
+      const t = (this.staggerT += dt);
+      const k = t < 0.08 ? t / 0.08 : Math.max(0, 1 - (t - 0.08) / 0.45);
+      if (t > 0.55) this.staggerT = -1;
+      this.rotateBoneWorld(b('DEF-spine.001'), right, 0.35 * k);
+      this.rotateBoneWorld(b('DEF-spine.003'), right, 0.3 * k);
+      this.rotateBoneWorld(b('DEF-head'), right, 0.35 * k);
+      for (const [side, sx] of [['L', 1], ['R', -1]]) {
+        this.aimBone(b(`DEF-upper_arm.${side}`), b(`DEF-forearm.${side}`), right.clone().multiplyScalar(-sx).addScaledVector(fwd, -0.25).add(new THREE.Vector3(0, 0.45, 0)), 0.6 * k);
+      }
+    }
+  }
 
   // 잠깐 다른 동작을 끼워 넣는다 (밀기, 맞기)
   gesture(name, dur = 0.4, timeScale = 1.6) {
@@ -154,6 +224,7 @@ export class Avatar {
       }
     } else this.tag.visible = false;
     this.mixer.update(dt);
+    if (!this.dead && (this.shoveT >= 0 || this.staggerT >= 0)) this.overlay(dt);
     // 잘린 부위는 애니메이션 뒤에 뼈를 0으로 줄여 숨긴다
     for (const p of this.severed) for (const bn of PARTS[p]) this.bones[bn]?.scale.setScalar(0.0001);
   }
