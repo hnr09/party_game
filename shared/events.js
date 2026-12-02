@@ -41,6 +41,12 @@ export const EVENTS = [
     desc: '회전하는 팔을 넘어라. 낮은 팔은 점프, 높은 팔은 웅크리기.' },
   { id: 'incinerator', name: '소각로',        mode: 'survive', duration: 60,
     desc: '격자 바닥이 달아오르면 곧 화염이 치솟는다. 식은 칸을 찾아라.' },
+  { id: 'stairs',      name: '처형 계단',     mode: 'reach',   duration: 55,
+    desc: '계단마다 표시되는 방향(W A S D / 방향키, 모바일은 조이스틱을 그 방향으로 튕기기)을 제때 눌러야 한 칸 오른다. 틀리거나 늦으면 딛고 있던 계단이 무너진다.' },
+  { id: 'meal',        name: '식사 시간',     mode: 'reach',   duration: 120,
+    desc: '감독관이 등을 돌리면 행동 버튼(E·Space·클릭)을 연타해 콩을 집어 먹어라. 보고 있을 때 손을 움직이면 사살. 흘깃 보는 척 속임수도 있다. 그릇을 다 비우면 생존.' },
+  { id: 'smoke',       name: '담배 한 대',    mode: 'reach',   duration: 40,
+    desc: '행동 버튼을 누르고 있으면 빨아들인다. 너무 오래 빨면 기침해서 시간을 버린다. 적당히 끊어 가며 시간 안에 한 개비를 다 피워라.' },
   { id: 'electric',    name: '누전 수조',     mode: 'survive', duration: 65,
     desc: '물이 깜빡이면 곧 전류가 흐른다. 떠다니는 절연판 위로 올라가라.' },
 ];
@@ -48,6 +54,15 @@ export const EVENTS = [
 export const EVENT_BY_ID = Object.fromEntries(EVENTS.map((e) => [e.id, e]));
 
 export const MAX_PLAYERS = 8;
+
+// 난이도: 함정의 시간 흐름 배율 (경고·빈도·속도가 함께 빨라진다)
+export const DIFFICULTIES = [
+  { id: 'easy', name: '쉬움', k: 0.75 },
+  { id: 'normal', name: '보통', k: 1 },
+  { id: 'hard', name: '어려움', k: 1.3 },
+  { id: 'hell', name: '지옥', k: 1.6 },
+];
+export const DIFF_BY_ID = Object.fromEntries(DIFFICULTIES.map((d) => [d.id, d]));
 
 export const PLAYER_COLORS = [
   '#b3392f', '#3c6e9e', '#c9a13b', '#4f8a4a', '#8e4fa0', '#c46a2b', '#3e9a96', '#9a9a9a',

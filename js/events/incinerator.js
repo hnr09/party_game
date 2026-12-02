@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { localActive, spawnCircle } from './common.js';
 
-const N = 10; const CELL = 2; const WARN = 1.25, BURN = 1.0;
+const N = 10; const CELL = 2; const WARN = 0.85, BURN = 1.0;
 
 const PATTERNS = [
   (x, z, r) => x % 2 === r % 2,                       // 세로줄
@@ -34,7 +34,7 @@ export default {
     this.glow = new THREE.PointLight(0xff5010, 0, 30); this.glow.position.set(0, 2, 0); world.root.add(this.glow);
     world.lamp(0, 5.5, 0, 0xffa060, 15, 25, { flicker: 0.4 });
     this.waves = [];
-    for (let t = 2.5; t < 62; t += Math.max(2.1, 3.4 - t * 0.022) + 0.2) {
+    for (let t = 2.5; t < ctx.tEnd; t += Math.max(1.5, 2.6 - t * 0.022) + 0.1) {
       this.waves.push({ t, p: Math.floor(rng() * PATTERNS.length), r: Math.floor(rng() * 4) });
     }
   },

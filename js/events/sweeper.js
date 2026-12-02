@@ -4,8 +4,8 @@ import { localActive } from './common.js';
 
 const HALF = 9; const ARM = 13.5;
 const LOW = { y0: 0.2, y1: 0.7 }; const HIGH = { y0: 1.2, y1: 1.55 };
-const angLow = (t) => 0.6 * t + 0.014 * t * t;
-const angHigh = (t) => -(0.45 * t + 0.011 * t * t) + 1.6;
+const angLow = (t) => 0.95 * t + 0.02 * t * t;
+const angHigh = (t) => -(0.75 * t + 0.017 * t * t) + 1.6;
 
 function segDist(px, pz, a) {
   // 중심을 지나는 무한 막대(양쪽)까지의 수직 거리

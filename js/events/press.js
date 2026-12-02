@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { room, spawnCircle, localActive, warnPlate } from './common.js';
 
 const N = 6; const CELL = 4; const TOP = 8;
-const WARN = 1.5, SLAM = 0.18, HOLD = 0.6, RISE = 1.2;
+const WARN = 0.95, SLAM = 0.15, HOLD = 0.6, RISE = 1.0;
 
 export default {
   build(ctx) {
@@ -21,8 +21,8 @@ export default {
       this.cells.push({ x, z, head, plate });
     }
     this.hits = [];
-    for (let t = 2.5; t < 60; t += Math.max(1.4, 3 - t * 0.03)) {
-      const count = 3 + Math.floor(t / 6);
+    for (let t = 2.5; t < ctx.tEnd; t += Math.max(1.1, 2.4 - t * 0.03)) {
+      const count = 5 + Math.floor(t / 4);
       for (let k = 0; k < count; k++) this.hits.push({ t, i: Math.floor(rng() * this.cells.length) });
     }
     world.lamp(0, TOP + 1.2, 0, 0xffb070, 40, 40, { flicker: 0.3, shadow: true, bulb: false });

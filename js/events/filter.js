@@ -14,13 +14,13 @@ export default {
     for (let z = 0; z < 50; z += 12) world.lamp(0, 6, z, 0xd8e0ff, 16, 20, { flicker: 0.3 });
     this.walls = [];
     let t = 3;
-    while (t < 75) {
-      const sp = 5 + t * 0.06;
+    while (t < ctx.tEnd) {
+      const sp = 6.5 + t * 0.1;
       const holes = [];
-      const n = 2 + Math.floor(rng() * 3);
+      const n = 1 + Math.floor(rng() * 3);
       const slots = [...Array(7).keys()].sort(() => rng() - 0.5).slice(0, n).sort((a, b) => a - b);
       for (const s of slots) {
-        const crouch = rng() < 0.4 + t * 0.004;
+        const crouch = rng() < 0.5 + t * 0.005;
         holes.push({ x0: -W / 2 + 0.3 + s * 1.65, x1: -W / 2 + 0.3 + s * 1.65 + 1.35, h: crouch ? 1.25 : 2.1 });
       }
       // 벽 메시: 구멍 주위를 막는 조각들
@@ -39,7 +39,7 @@ export default {
       g.traverse((o) => { o.castShadow = true; });
       g.visible = false;
       this.walls.push({ t, sp, holes, g, lastZ: START });
-      t += (START - END) / sp * 0.45 + 1.2;
+      t += (START - END) / sp * 0.32 + 0.8;
     }
   },
   spawn(ctx, i, n) { return spawnRow(i, n, { z: 14, spacing: 1.3 }); },

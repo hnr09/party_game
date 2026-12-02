@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { room, spawnCircle, localActive } from './common.js';
 
 const HALF = 12; const WATER = 0; const FLOOR = -0.7;
-const WARN = 1.5, LIVE = 2.0;
+const WARN = 1.0, LIVE = 2.2;
 
 export default {
   build(ctx) {
@@ -20,14 +20,14 @@ export default {
       const s = 2 + rng() * 0.8;
       const m = world.box(0, 0.05, 0, s, 0.4, s, rubber, { dynamic: true });
       this.rafts.push({ m, s, ax: 4 + rng() * 6, az: 4 + rng() * 6, fx: 0.08 + rng() * 0.12, fz: 0.08 + rng() * 0.12, px: rng() * 6, pz: rng() * 6,
-        sinkAt: i < 4 ? 999 : 15 + rng() * 40 });
+        sinkAt: i < 3 ? 999 : 8 + rng() * 30 });
     }
     this.light = new THREE.PointLight(0x5aa0ff, 0, 40); this.light.position.set(0, 4, 0); world.root.add(this.light);
     world.lamp(-8, 6, -8, 0xffd0a0, 18, 20, { flicker: 0.5 });
     world.lamp(8, 6, 8, 0xffd0a0, 18, 20, { flicker: 0.5 });
     // 전류 일정
     this.cycles = [];
-    for (let t = 4; t < 66; t += WARN + LIVE + 2.2 + rng() * 2.5) this.cycles.push(t);
+    for (let t = 4; t < ctx.tEnd; t += WARN + LIVE + 1.4 + rng() * 1.8) this.cycles.push(t);
   },
   spawn(ctx, i, n) { return spawnCircle(i, n, { r: 3, y: FLOOR + 0.1 }); },
 

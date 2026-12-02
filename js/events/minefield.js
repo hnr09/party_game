@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { sign, spawnRow, localActive, clutter } from './common.js';
 
 const LEN = 120; const W = 10;
-const harvesterZ = (t) => -5 + Math.max(0, t - 6) * 1.22;
+const harvesterZ = (t) => -5 + Math.max(0, t - 4) * 1.45;
 
 export default {
   build(ctx) {
@@ -23,7 +23,7 @@ export default {
     const geo = new THREE.CylinderGeometry(0.22, 0.25, 0.06, 10);
     for (let z = 6; z < LEN - 4; z += 1.5) {
       for (let x = -W / 2 + 0.8; x < W / 2 - 0.4; x += 1.5) {
-        if (rng() < 0.36) {
+        if (rng() < 0.5) {
           const p = new THREE.Vector3(x + (rng() - 0.5) * 0.8, 0, z + (rng() - 0.5) * 0.8);
           const m = new THREE.Mesh(geo, mat.dark); m.position.copy(p); m.position.y = 0.0; // 흙에 거의 묻혀 있다
           world.root.add(m);

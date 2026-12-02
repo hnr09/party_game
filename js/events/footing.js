@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { spawnCircle } from './common.js';
 
 const N = 8; const STEP = 2.8; const SIZE = 2.65;
-const WARN = 1.4, DROP = 1.8, RISE = 0.7;
+const WARN = 0.95, DROP = 1.8, RISE = 0.7;
 
 export default {
   killY: -8,
@@ -20,12 +20,12 @@ export default {
     // 웨이브 일정
     this.waves = [];
     let t = 3;
-    while (t < 62) {
-      const frac = 0.28 + 0.4 * Math.min(1, t / 60);
+    while (t < ctx.tEnd) {
+      const frac = 0.4 + 0.4 * Math.min(1, t / 50);
       const set = new Set();
       this.tiles.forEach((_, i) => { if (rng() < frac) set.add(i); });
       this.waves.push({ t, set });
-      t += Math.max(2.9, 4.6 - t * 0.03) + WARN + DROP;
+      t += Math.max(1.8, 3.4 - t * 0.03) + WARN + DROP;
     }
     world.lamp(0, 10, 0, 0xffc080, 45, 40, { flicker: 0.25, shadow: true });
     world.lamp(8, 6, -8, 0xff5030, 10, 18, { flicker: 0.7 });

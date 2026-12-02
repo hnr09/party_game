@@ -4,7 +4,7 @@ import { sign, spawnRow, localActive } from './common.js';
 
 const POST = { x: 0, y: 9, z: 100 }; // 초소 바닥 중심
 const FIELD = { x0: -22, x1: 22, z0: -4, z1: 128 };
-const COOLDOWN = 1.5;
+const COOLDOWN = 1.1;
 
 function runnerBox(pos, flags) {
   const h = flags & 2 ? 0.6 : flags & 1 ? 1.1 : 1.8;
@@ -172,7 +172,7 @@ export default {
   botThink(ctx, dt) {
     this.botTimer -= dt;
     if (this.botTimer > 0) return;
-    this.botTimer = 1.8 + Math.random() * 1.4;
+    this.botTimer = 1.0 + Math.random() * 1.0;
     const targets = ctx.aliveRemotes().map((r) => ({ id: r.id, pos: r.pos, flags: r.flags }));
     if (ctx.local.alive && !ctx.local.finished && !ctx.role) {
       targets.push({ id: ctx.myId, pos: ctx.local.pos, flags: (ctx.local.crouch ? 1 : 0) | (ctx.local.legs ? 0 : 2), moving: ctx.local.moving });
@@ -189,7 +189,7 @@ export default {
     const muzzle = muzzleFor(tg.pos);
     const chest = tg.pos.clone(); chest.y += 1.1;
     const dist = chest.distanceTo(muzzle);
-    const hitChance = THREE.MathUtils.clamp(0.85 - dist / 160 - (tg.moving > 5 ? 0.2 : 0), 0.25, 0.85);
+    const hitChance = THREE.MathUtils.clamp(0.95 - dist / 200 - (tg.moving > 5 ? 0.15 : 0), 0.4, 0.92);
     const hit = Math.random() < hitChance;
     const end = hit ? chest : chest.clone().add(new THREE.Vector3((Math.random() - 0.5) * 3, Math.random() * 1.5, (Math.random() - 0.5) * 3));
     ctx.send({ k: 'shot', o: muzzle.toArray(), e: end.toArray(), hit: hit ? tg.id : null, bot: true });

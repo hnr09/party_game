@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { spawnRow, localActive, sign, warnPlate } from './common.js';
 
 const W = 8; const SEC = 12; const Z0 = 6; const NS = 6; const END = Z0 + SEC * NS + 4;
-const WARN = 0.7, ACTIVE = 1.3, SEC_CD = 4, GLOBAL_CD = 0.9;
+const WARN = 0.5, ACTIVE = 1.3, SEC_CD = 3, GLOBAL_CD = 0.6;
 const TYPES = { spikes: '가시', flame: '화염', trapdoor: '함정문', shock: '전류' };
 const BOOTH = { x: 13, y: 7, z: Z0 + (SEC * NS) / 2 };
 
@@ -123,7 +123,7 @@ export default {
 
   bot(ctx, dt, t) {
     this.botT -= dt; if (this.botT > 0) return;
-    this.botT = 1.6 + Math.random() * 1.8;
+    this.botT = 0.9 + Math.random() * 1.1;
     const pos = ctx.aliveRemotes().map((r) => r.pos);
     if (ctx.local.alive && !ctx.local.finished) pos.push(ctx.local.pos);
     const counts = this.secs.map((s) => pos.filter((p) => Math.abs(p.z - s.z) < SEC / 2 + 2).length);

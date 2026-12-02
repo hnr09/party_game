@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { spawnRow, localActive, sign } from './common.js';
 
-const LEN = 80; const W = 40; const CATCH = 0.55;
+const LEN = 80; const W = 40; const CATCH = 0.35;
 
 export default {
   build(ctx) {
@@ -29,11 +29,11 @@ export default {
     for (const [k, x] of [[0, -16], [1, 0], [2, 16]]) {
       const z = LEN + 8;
       world.box(x, 5, z, 1.5, 10, 1.5, mat.rust);
-      const s = world.spot(x, 11, z, x, 0, 40, 0xf4f0e0, 500, 0.1, 140, true);
+      const s = world.spot(x, 11, z, x, 0, 40, 0xf4f0e0, 500, 0.12, 140, true);
       const cone = new THREE.Mesh(new THREE.ConeGeometry(1, 1, 24, 1, true).translate(0, -0.5, 0).rotateX(-Math.PI / 2),
         new THREE.MeshBasicMaterial({ color: 0xfff6d8, transparent: true, opacity: 0.05, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending }));
       cone.position.set(x, 11, z); world.root.add(cone);
-      this.lights.push({ s, cone, x, z, ph: rng() * 10, sp: 0.25 + rng() * 0.2, k });
+      this.lights.push({ s, cone, x, z, ph: rng() * 10, sp: 0.4 + rng() * 0.25, k });
     }
     this.exposure = 0;
   },
@@ -53,10 +53,10 @@ export default {
       const from = L.s.position;
       const d = tg.clone().sub(from); const len = d.length();
       // 원뿔: 꼭짓점이 원점, 밑면이 +Z. lookAt은 +Z를 목표로 향하게 한다
-      L.cone.scale.set(len * Math.tan(0.1), len * Math.tan(0.1), len);
+      L.cone.scale.set(len * Math.tan(0.12), len * Math.tan(0.12), len);
       L.cone.lookAt(tg);
       // 판정: 빛 반경 안 + 시야 차단 없음
-      if (Math.hypot(p.x - tg.x, p.z - tg.z) < 3.2) {
+      if (Math.hypot(p.x - tg.x, p.z - tg.z) < 3.8) {
         const dir = chest.clone().sub(from); const dl = dir.length(); dir.normalize();
         const ray = new THREE.Ray(from, dir); const hit = new THREE.Vector3(); let block = false;
         for (const c of ctx.world.colliders) if (ray.intersectBox(c.box, hit) && hit.distanceTo(from) < dl - 0.5) { block = true; break; }

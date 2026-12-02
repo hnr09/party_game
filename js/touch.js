@@ -67,18 +67,19 @@ export function setupTouch(input, canvas) {
 }
 
 // 종목/상태에 따라 필요한 버튼만 보이게
-export function touchMode({ spectate = false, sniper = false, warden = false } = {}) {
+export function touchMode({ spectate = false, sniper = false, warden = false, action = false } = {}) {
   if (!isTouch) return;
   const root = document.getElementById('touch');
   for (const b of root.querySelectorAll('#tbtns button')) {
     const k = b.dataset.k;
     const spec = b.classList.contains('spec');
     let show = spectate ? spec : !spec;
-    if (!spectate && (k === 'Zoom' || k === 'Fire')) show = sniper;
+    if (!spectate && (k === 'Zoom' || k === 'Fire')) show = sniper || (action && k === 'Fire');
+    if (!spectate && action && ['Space', 'KeyC', 'Sprint', 'Shove'].includes(k)) show = false;
     if (!spectate && k === 'Shove') show = !sniper && !warden;
     if (!spectate && sniper && ['Space', 'KeyC', 'Sprint'].includes(k)) show = k === 'KeyC';
     b.classList.toggle('hidden', !show);
   }
-  document.getElementById('joy').classList.toggle('hidden', sniper && !spectate);
+  document.getElementById('joy').classList.toggle('hidden', (sniper || action) && !spectate);
   document.getElementById('tnums').classList.toggle('hidden', !warden || spectate);
 }

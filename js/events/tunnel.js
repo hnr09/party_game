@@ -24,10 +24,10 @@ export default {
     }
     this.gates = [];
     const beamMatOn = new THREE.MeshBasicMaterial({ color: 0xff2414 });
-    for (let z = 12; z < LEN - 6; z += 9 + rng() * 4) {
+    for (let z = 10; z < LEN - 6; z += 6.5 + rng() * 3) {
       const r = rng();
       const type = r < 0.35 ? 'low' : r < 0.7 ? 'high' : 'full';
-      const g = { z, type, period: 2.6 + rng() * 1.6, phase: rng() * 5, beams: [] };
+      const g = { z, type, period: 2.2 + rng() * 1.2, phase: rng() * 5, beams: [] };
       const ys = type === 'low' ? [0.35] : type === 'high' ? [1.35, 1.75, 2.2] : [0.3, 0.8, 1.3, 1.8, 2.3, 2.8, 3.3];
       for (const y of ys) {
         const b = new THREE.Mesh(new THREE.BoxGeometry(W, 0.06, 0.06), beamMatOn); b.position.set(0, y, z); world.root.add(b); g.beams.push(b);
@@ -44,7 +44,7 @@ export default {
   on(g, t) {
     if (g.type !== 'full') return true;
     const u = ((t + g.phase) % g.period) / g.period;
-    return u < 0.55;
+    return u < 0.64;
   },
 
   update(ctx, dt, t) {

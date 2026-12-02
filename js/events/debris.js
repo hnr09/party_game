@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { spawnCircle } from './common.js';
 
-const N = 9; const STEP = 3.0; const SIZE = 2.6; const SHAKE = 1.3;
+const N = 9; const STEP = 3.0; const SIZE = 2.6; const SHAKE = 0.85;
 
 export default {
   killY: -10,
@@ -24,7 +24,7 @@ export default {
     }
     // 무작위 붕괴 일정
     this.schedule = [];
-    for (let t = 10; t < 60; t += 2.2 - Math.min(1.4, t * 0.02)) this.schedule.push({ t, i: Math.floor(rng() * this.tiles.length) });
+    for (let t = 5; t < ctx.tEnd; t += 1.4 - Math.min(1.0, t * 0.02)) this.schedule.push({ t, i: Math.floor(rng() * this.tiles.length) });
     world.lamp(0, 9, 0, 0xffb070, 50, 40, { flicker: 0.3, shadow: true });
     world.lamp(-10, 6, 10, 0xff4a2a, 15, 20, { flicker: 0.6 });
     // 아래 심연의 붉은 빛

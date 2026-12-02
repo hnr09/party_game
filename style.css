@@ -90,3 +90,15 @@ body.touch #help, body.touch #stamina { display: none; }
 body.touch #feed { font-size: 11px; }
 @media (max-width: 600px) { #lobby { left: 8px; top: 8px; width: calc(100% - 16px); } }
 #menuBtn { position: absolute; left: 10px; top: 10px; width: 44px; height: 44px; margin: 0; padding: 0; pointer-events: auto; font-size: 20px; letter-spacing: 0; background: rgba(20,14,12,0.6); }
+
+/* 종목 룰렛 */
+#roulette { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  background: rgba(0,0,0,0.8); z-index: 9; pointer-events: none; }
+#roulette .r-title { color: var(--dim); letter-spacing: 8px; margin-bottom: 14px; }
+#roulette .r-window { position: relative; width: min(420px, calc(100% - 32px)); height: 192px; overflow: hidden;
+  border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); -webkit-mask-image: linear-gradient(transparent, #000 30%, #000 70%, transparent); }
+#roulette .reel div { height: 64px; line-height: 64px; text-align: center; font-size: 30px; letter-spacing: 6px; color: #8d7f63; }
+#roulette .r-mark { position: absolute; left: 0; right: 0; top: 64px; height: 64px; border-top: 2px solid var(--blood); border-bottom: 2px solid var(--blood);
+  background: rgba(120,20,10,0.12); }
+#roulette.landed .r-mark { background: rgba(170,30,15,0.35); animation: flick 0.6s 1; }

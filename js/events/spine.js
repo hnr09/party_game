@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { spawnCircle, localActive } from './common.js';
 
 const N = 10; const CELL = 2; const PIT = 1.2; const UP = 7;
-const WARN = 2.2, DOWN = 0.35, HOLD = 1.2, RISEUP = 1.8;
+const WARN = 1.4, DOWN = 0.3, HOLD = 1.0, RISEUP = 1.4;
 
 export default {
   build(ctx) {
@@ -12,7 +12,7 @@ export default {
     const half = (N * CELL) / 2;
     // 바닥: 칸 단위 박스, 일부는 홈(낮은 바닥)
     const pits = new Set();
-    while (pits.size < 14) {
+    while (pits.size < 10) {
       const i = Math.floor(rng() * N * N);
       const ix = i % N, iz = Math.floor(i / N);
       if (Math.abs(ix - 4.5) < 1.5 && Math.abs(iz - 4.5) < 1.5) continue;
@@ -39,8 +39,8 @@ export default {
     this.lightR = world.lamp(0, 0.8, 0, 0xff2010, 0, 30, { bulb: false, flicker: 0 });
     for (const [x, z] of [[-half + 0.5, -half + 0.5], [half - 0.5, half - 0.5]]) world.lamp(x, 3, z, 0xffb070, 10, 16, { flicker: 0.5 });
     this.slams = [];
-    for (let t = 3; t < 64; t += WARN + DOWN + HOLD + RISEUP + 0.8 + rng() * 1.5) {
-      this.slams.push({ t, red: rng() < 0.45 });
+    for (let t = 3; t < ctx.tEnd; t += WARN + DOWN + HOLD + RISEUP + 0.3 + rng() * 0.9) {
+      this.slams.push({ t, red: rng() < 0.55 });
     }
   },
   spawn(ctx, i, n) { return spawnCircle(i, n, { r: 2 }); },

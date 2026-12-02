@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { EVENTS, EVENT_BY_ID, mulberry32 } from '../shared/events.js';
+import { EVENTS, EVENT_BY_ID, mulberry32, DIFF_BY_ID } from '../shared/events.js';
 import { openConnection } from './net.js';
 import { World } from './world.js';
 import { Input, LocalPlayer, CameraRig } from './player.js';
@@ -67,7 +67,7 @@ function onMessage(m) {
       history.replaceState(null, '', `?room=${m.room}`);
       enterLobby();
       // ?auto=1&event=<id> : 자동 입장 후 해당 종목 바로 시작 (연습/테스트용)
-      if (params.get('event')) setTimeout(() => send({ t: 'start', rounds: 1, events: [params.get('event')] }), 300);
+      if (params.get('event')) setTimeout(() => send({ t: 'start', rounds: 1, events: [params.get('event')], diff: params.get('diff') || 'normal' }), 300);
       break;
     case 'error': alert(m.msg); break;
     case 'lobby': onLobby(m); break;
@@ -115,8 +115,8 @@ function onPush(m) {
     if (!local.alive || local.finished) return;
     local.knock(m.d[0], m.d[1]);
     local.pushedBy = m.id; local.pushedAt = performance.now();
-    S.localAvatar?.stagger();
-  } else S.remotes.get(m.to)?.avatar.stagger();
+    S.localAvatar?.knockdown();
+  } else S.remotes.get(m.to)?.avatar.knockdown();
 }
 
 // 바로 앞의 생존자를 찾아 민다
@@ -152,6 +152,7 @@ function onLobby(m) {
   const isHost = m.host === S.myId;
   $('#hostCtl').classList.toggle('hidden', !isHost || m.state !== 'lobby');
   $('#waitHost').classList.toggle('hidden', isHost || m.state !== 'lobby');
+  if (m.diff && !isHost) $('#waitHost').textContent = `방장이 시작하기를 기다리는 중… (난이도: ${DIFF_BY_ID[m.diff]?.name || '보통'})`;
   // 원격 아바타 동기화
   for (const p of m.players) {
     if (p.id === S.myId || S.remotes.has(p.id)) continue;
@@ -174,12 +175,17 @@ function makeCtx(m, module) {
     myId: S.myId, isHost: S.host === S.myId, others: S.remotes, order,
     index: Math.max(0, order.indexOf(S.myId)), count: Math.max(1, order.length),
     duration: m.duration, t: -99, startAt: m.startAt, state: {},
-    serverToT: (st) => (st - m.startAt) / 1000,
+    // 난이도 배율 k: 종목 코드는 '함정 시간'(실제 시간 × k)으로 돈다
+    k: DIFF_BY_ID[m.diff]?.k || 1, diffName: DIFF_BY_ID[m.diff]?.name || '보통',
+    tEnd: m.duration * (DIFF_BY_ID[m.diff]?.k || 1) + 6,
+    serverToT: (st) => ((st - m.startAt) / 1000) * (DIFF_BY_ID[m.diff]?.k || 1),
     send: (d) => send({ t: 'ev', d }),
     kill: (cause, killer, opts) => killLocal(cause, killer, opts),
     finish: () => finishLocal(),
     center, feed, meter,
     vol: (p) => vol(world.camera.position.distanceTo(p)),
+    avatars: () => [{ id: S.myId, avatar: S.localAvatar, isLocal: true }, ...[...S.remotes.values()].map((r) => ({ id: r.id, avatar: r.avatar, isLocal: false }))].filter((x) => x.avatar),
+    makeAvatar: (color, name) => new Avatar(color, name),
     aliveRemotes: () => [...S.remotes.values()].filter((r) => r.alive && !(r.flags & 8) && !(r.flags & 16)),
   };
   return ctx;
@@ -217,8 +223,9 @@ function startRound(m) {
   local.frozen = true;
   if (m.spectate) { local.alive = false; S.spectate = true; rig.mode = 'free'; }
   $('#lobby').classList.add('hidden'); $('#result').classList.add('hidden');
-  const intro = $('#intro'); intro.classList.remove('hidden');
-  intro.querySelector('.round-no').textContent = `제 ${m.idx + 1} 처형 / ${m.total}`;
+  const intro = $('#intro');
+  showRoulette(meta, m.startAt);
+  intro.querySelector('.round-no').textContent = `제 ${m.idx + 1} 처형 / ${m.total} · 난이도 ${S.ctx.diffName}`;
   intro.querySelector('.ev-name').textContent = meta.name;
   intro.querySelector('.ev-desc').textContent = meta.desc;
   const roleText = { sniper: '당신은 저격수다. 좌클릭 사격 · 우클릭 조준경. 아무도 통로에 닿지 못하게 하라.',
@@ -229,6 +236,31 @@ function startRound(m) {
   $('#hud').classList.remove('hidden');
   $('#hudName').textContent = meta.name;
   sfx.alarm();
+}
+
+// 종목 룰렛: 이름들이 돌다가 이번 종목에 멈춘 뒤 룰 설명으로 넘어간다
+function showRoulette(meta, startAt) {
+  const intro = $('#intro'); const r = $('#roulette');
+  const dur = Math.min(3.4, (startAt - 7500 - serverNow()) / 1000);
+  if (dur < 0.6) { r.classList.add('hidden'); intro.classList.remove('hidden'); return; }
+  intro.classList.add('hidden'); r.classList.remove('hidden', 'landed');
+  const H = 64; const target = 32;
+  const names = Array.from({ length: target + 3 }, () => EVENTS[Math.floor(Math.random() * EVENTS.length)].name);
+  names[target] = meta.name;
+  const reel = r.querySelector('.reel');
+  reel.innerHTML = names.map((n) => `<div>${esc(n)}</div>`).join('');
+  const t0 = performance.now(); let last = -1;
+  const step = () => {
+    if (S.round?.eventId !== meta.id) return;
+    const u = Math.min(1, (performance.now() - t0) / (dur * 1000));
+    const pos = (1 - Math.pow(1 - u, 4)) * target;
+    reel.style.transform = `translateY(${H - pos * H}px)`;
+    const idx = Math.round(pos); if (idx !== last) { last = idx; sfx.tick(); }
+    if (u < 1) { requestAnimationFrame(step); return; }
+    r.classList.add('landed'); sfx.alarm();
+    setTimeout(() => { if (S.phase !== 'intro') return; r.classList.add('hidden'); intro.classList.remove('hidden'); }, 800);
+  };
+  requestAnimationFrame(step);
 }
 
 function killLocal(cause, killer, opts = {}) {
@@ -310,12 +342,12 @@ function frame() {
   if (S.ctx && S.ev) {
     const ctx = S.ctx;
     const t = (serverNow() - ctx.startAt) / 1000;
-    ctx.t = t; ctx.dt = dt;
+    ctx.t = t * ctx.k; ctx.dt = dt * ctx.k;
     if (S.phase === 'intro') {
       const left = Math.ceil(-t);
-      const cnt = $('#intro .count'); const txt = left > 0 ? String(left) : '';
+      const cnt = $('#intro .count'); const txt = left > 0 && left <= 3 ? String(left) : '';
       if (cnt.textContent !== txt) { cnt.textContent = txt; if (txt) sfx.tick(); }
-      if (t >= 0) { S.phase = 'play'; $('#intro').classList.add('hidden'); if (local.alive) local.frozen = false; sfx.alarm(); }
+      if (t >= 0) { S.phase = 'play'; $('#intro').classList.add('hidden'); $('#roulette').classList.add('hidden'); if (local.alive) local.frozen = false; sfx.alarm(); }
     }
     if (S.phase === 'play' && S.round) {
       const left = Math.max(0, S.round.duration - t);
@@ -338,7 +370,7 @@ function frame() {
       if (canShove && input.shove) tryShove();
     }
     meterTouched = false;
-    S.ev.update?.(ctx, dt, t);
+    S.ev.update?.(ctx, dt * ctx.k, t * ctx.k);
     if (!meterTouched) $('#meter').classList.add('hidden');
 
     // 카메라 포커스
@@ -360,8 +392,8 @@ function frame() {
     rig.update(dt, input, focus, world);
     $('#crosshair').classList.toggle('hidden', !rig.isFirst || S.spectate);
     if (S.spectate) rig.forceFirst = false;
-    const tm = `${S.spectate}|${ctx.role}`;
-    if (tm !== S.touchKey) { S.touchKey = tm; touchMode({ spectate: S.spectate, sniper: ctx.role === 'sniper', warden: ctx.role === 'warden' }); }
+    const tm = `${S.spectate}|${ctx.role}|${!!S.ev.useAction}`;
+    if (tm !== S.touchKey) { S.touchKey = tm; touchMode({ spectate: S.spectate, sniper: ctx.role === 'sniper', warden: ctx.role === 'warden', action: !!S.ev.useAction }); }
 
     // 로컬 아바타
     if (S.localAvatar) {
@@ -369,7 +401,8 @@ function frame() {
       a.group.position.copy(local.pos); a.group.rotation.y = local.yaw;
       a.group.visible = !local.hidden && (!rig.isFirst || !local.alive || S.spectate);
       if (!local.legs && !S.legsGone) { S.legsGone = true; gore.legs(a); }
-      a.animate(dt, local.moving, { crouch: local.crouch, legs: local.legs, dead: !local.alive, air: local.air && local.alive });
+      a.animate(dt, local.moving, { crouch: local.crouch, legs: local.legs, dead: !local.alive, air: local.air && local.alive, seated: !!local.seated });
+      a.handToMouth(local.hand || 0);
     }
     // 원격 아바타 보간
     for (const r of S.remotes.values()) {
@@ -380,13 +413,14 @@ function frame() {
       let dy = r.yaw - g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.rotation.y += dy * Math.min(1, dt * 12);
       g.visible = !(r.flags & 8);
       if ((r.flags & 2) && !r.legsGone) { r.legsGone = true; gore.legs(r.avatar); }
-      r.avatar.animate(dt, r.speed, { crouch: !!(r.flags & 1), legs: !(r.flags & 2), dead: !!(r.flags & 4) || !r.alive, air: !!(r.flags & 32) });
+      r.avatar.animate(dt, r.speed, { crouch: !!(r.flags & 1), legs: !(r.flags & 2), dead: !!(r.flags & 4) || !r.alive, air: !!(r.flags & 32), seated: !!(r.flags & 64) });
+      r.avatar.handToMouth(r.flags & 128 ? 1 : 0);
     }
     // 상태 전송 (15Hz)
     S.sendTimer -= dt;
     if (S.sendTimer <= 0 && S.myId) {
       S.sendTimer = 1 / 15;
-      const flags = (local.crouch ? 1 : 0) | (local.legs ? 0 : 2) | (local.alive ? 0 : 4) | (local.hidden ? 8 : 0) | (local.finished ? 16 : 0) | (local.air ? 32 : 0);
+      const flags = (local.crouch ? 1 : 0) | (local.legs ? 0 : 2) | (local.alive ? 0 : 4) | (local.hidden ? 8 : 0) | (local.finished ? 16 : 0) | (local.air ? 32 : 0) | (local.seated ? 64 : 0) | ((local.hand || 0) > 0.5 ? 128 : 0);
       send({ t: 's', p: [+local.pos.x.toFixed(2), +local.pos.y.toFixed(2), +local.pos.z.toFixed(2)], y: +local.yaw.toFixed(2), a: flags });
     }
   }
@@ -417,7 +451,7 @@ $('#single').innerHTML += EVENTS.map((e, i) => `<option value="${e.id}">${i + 1}
 $('#startBtn').onclick = () => {
   initAudio();
   const single = $('#single').value;
-  send({ t: 'start', rounds: single ? 1 : Number($('#rounds').value), events: single ? [single] : null });
+  send({ t: 'start', rounds: single ? 1 : Number($('#rounds').value), events: single ? [single] : null, diff: $('#diff').value });
 };
 $('#inviteBtn').onclick = async () => {
   const url = `${location.origin}${location.pathname}?room=${S.room}`;

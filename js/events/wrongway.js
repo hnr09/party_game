@@ -3,8 +3,8 @@ import * as THREE from 'three';
 import { spawnRow, localActive, sign } from './common.js';
 
 const LEN = 44; const W = 10;
-const speed = (t) => 2.2 + Math.max(0, t) * 0.045;
-const travel = (t) => 2.2 * t + 0.0225 * t * t; // speed의 적분
+const speed = (t) => 3 + Math.max(0, t) * 0.06;
+const travel = (t) => 3 * t + 0.03 * t * t; // speed의 적분
 
 export default {
   build(ctx) {
@@ -32,7 +32,7 @@ export default {
 
     // 화물: 결정적 생성 시각과 레인
     this.crates = [];
-    for (let ts = 2; ts < 64; ts += 1.3 + rng() * 1.4) {
+    for (let ts = 2; ts < ctx.tEnd; ts += 0.85 + rng() * 1.0) {
       const tall = rng() < 0.3;
       const w = 1.2 + rng() * 1.2, h = tall ? 2.6 : 0.9 + rng() * 0.5;
       const x = -W / 2 + w / 2 + rng() * (W - w);

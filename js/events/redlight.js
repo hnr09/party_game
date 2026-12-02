@@ -32,9 +32,9 @@ export default {
     // 단계 일정: green / warn / red
     this.phases = [];
     let t = 0;
-    while (t < 90) {
-      const g = 2 + rng() * 3.5; this.phases.push({ t, k: 'g' }); t += g;
-      this.phases.push({ t, k: 'w' }); t += 0.55;
+    while (t < ctx.tEnd + 10) {
+      const g = 1.2 + rng() * 2.8; this.phases.push({ t, k: 'g' }); t += g;
+      this.phases.push({ t, k: 'w' }); t += 0.35;
       const r = 2 + rng() * 2; this.phases.push({ t, k: 'r' }); t += r;
     }
     this.cur = null;
@@ -56,8 +56,8 @@ export default {
     }
     if (!localActive(ctx)) return;
     const { local } = ctx;
-    if (p.k === 'r' && t - p.t > 0.25) {
-      const moving = Math.hypot(local.vel.x, local.vel.z) > 0.5 || Math.abs(local.vel.y) > 1.5;
+    if (p.k === 'r' && t - p.t > 0.15) {
+      const moving = Math.hypot(local.vel.x, local.vel.z) > 0.3 || Math.abs(local.vel.y) > 1.0;
       if (moving) {
         ctx.sfx.gunshot(); ctx.fx.tracer(new THREE.Vector3(0, 8, LEN + 2), local.head);
         ctx.kill('움직임 감지 — 사살');

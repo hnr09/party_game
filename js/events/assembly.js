@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { spawnCircle, localActive, playerBox } from './common.js';
 
 const SYMBOLS = ['톱니', '해골', '볼트', '눈', '삼각', '십자', '원', '사각'];
-const R = 8; const PAD = 2.6; const REST = 1.6, ZAP = 0.7;
+const R = 8.5; const PAD = 2.2; const REST = 1.1, ZAP = 0.7;
 
 function drawSymbol(i, color = '#d8cfc2', bg = '#151311') {
   const c = document.createElement('canvas'); c.width = c.height = 128;
@@ -59,10 +59,10 @@ export default {
     // 라운드 일정
     this.rounds = [];
     let t = 2; let k = 0;
-    while (t < 75) {
-      const win = Math.max(2.4, 5.5 - k * 0.32);
+    while (t < ctx.tEnd) {
+      const win = Math.max(1.6, 4.2 - k * 0.35);
       const perm = [...Array(8).keys()].sort(() => rng() - 0.5);
-      this.rounds.push({ t, win, sym: Math.floor(rng() * 8), perm: k % 3 === 2 ? perm : null });
+      this.rounds.push({ t, win, sym: Math.floor(rng() * 8), perm: k % 2 === 1 ? perm : null });
       t += win + ZAP + REST; k++;
     }
     this.perm = [...Array(8).keys()];

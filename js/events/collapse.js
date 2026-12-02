@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { room, spawnCircle, localActive, warnPlate } from './common.js';
 
-const HALF = 13; const CEIL = 10; const WARN = 1.4, FALL = 0.45, STAY = 6;
+const HALF = 13; const CEIL = 10; const WARN = 0.9, FALL = 0.4, STAY = 6;
 
 export default {
   build(ctx) {
@@ -11,7 +11,7 @@ export default {
     room(ctx, { w: HALF * 2, d: HALF * 2, h: CEIL, floor: 'tile', wall: 'concrete', ceiling: true });
     for (const [x, z] of [[-6, -6], [6, -6], [-6, 6], [6, 6]]) world.box(x, CEIL / 2, z, 0.9, CEIL, 0.9, mat.concrete);
     this.drops = [];
-    for (let t = 2; t < 60; t += Math.max(0.22, 1.1 - t * 0.016)) {
+    for (let t = 1.5; t < ctx.tEnd; t += Math.max(0.12, 0.7 - t * 0.012)) {
       const s = 1.4 + rng() * 1.8;
       const x = (rng() - 0.5) * (HALF * 2 - s), z = (rng() - 0.5) * (HALF * 2 - s);
       const m = world.box(x, CEIL + 3, z, s, s * 0.7, s, rng() < 0.5 ? mat.concrete : mat.rust, { dynamic: true });

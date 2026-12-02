@@ -3,7 +3,7 @@ import * as THREE from 'three';
 import { spawnCircle } from './common.js';
 
 const N = 5; const STEP = 2.9; const SIZE = 2.6;
-const DARK = 2.2, DROP = 1.8, RISE = 0.8, REST = 1;
+const DARK = 2.8, DROP = 1.8, RISE = 0.8, REST = 0.8;
 
 export default {
   killY: -8,
@@ -19,9 +19,9 @@ export default {
     }
     this.rounds = [];
     let t = 2; let k = 0;
-    while (t < 72) {
-      const show = Math.max(1.4, 2.8 - k * 0.15);
-      const safeN = Math.max(2, 9 - k);
+    while (t < ctx.tEnd) {
+      const show = Math.max(0.9, 2.0 - k * 0.18);
+      const safeN = Math.max(2, 7 - k);
       const idx = [...Array(N * N).keys()].sort(() => rng() - 0.5).slice(0, safeN);
       this.rounds.push({ t, show, safe: new Set(idx) });
       t += show + DARK + DROP + RISE + REST; k++;

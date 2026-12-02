@@ -47,6 +47,7 @@ export class Avatar {
     this.severed = new Set();
     this.cur = null; this.dead = false; this.deathKind = null;
     this.wasAir = false; this.airT = 0; this.landT = 0; this.gestureT = 0; this.gestureName = null; this.shoveT = -1; this.staggerT = -1;
+    this.handW = 0; this.handTarget = 0; this.props = []; this.downT = -1;
     if (asset) this.init(); else loadAvatarAssets().then(() => this.init());
   }
 
@@ -95,16 +96,48 @@ export class Avatar {
     this.cloth.color.copy(this.color).multiplyScalar(0.55).lerp(new THREE.Color(0x3a332a), 0.35);
     this.cloth.emissive.setHex(0); this.joint.color.setHex(0x1c1a18);
     for (const b of Object.values(this.bones)) b.scale.set(1, 1, 1);
-    this.model.position.set(0, 0, 0); this.model.rotation.set(0, 0, 0); this.shoveT = -1; this.staggerT = -1;
+    this.model.position.set(0, 0, 0); this.model.rotation.set(0, 0, 0); this.shoveT = -1; this.staggerT = -1; this.downT = -1;
+    this.clearProps(); this.handW = 0; this.handTarget = 0;
     this.cur?.stop(); this.cur = null; this.play('Idle_Loop', 0);
   }
 
   sever(part) { this.severed.add(part); }
 
+  // 오른손에 소품(젓가락, 담배 등)을 쥐어 준다
+  holdProp(mesh) {
+    if (!this.ready) return;
+    const hand = this.bones['DEF-hand.R'] || this.bones[THREE.PropertyBinding.sanitizeNodeName('DEF-hand.R')];
+    if (!hand) return;
+    hand.add(mesh); this.props.push(mesh);
+    // 뼈의 스케일(모델 축소)을 상쇄해서 미터 단위로 쓰게
+    mesh.scale.multiplyScalar(1 / this.model.scale.x);
+  }
+  clearProps() { for (const p of this.props) p.parent?.remove(p); this.props = []; }
+  // 오른손을 입으로 (0~1). 먹기/흡연
+  handToMouth(w) { this.handTarget = w; }
+
   // 두 손 밀치기: 지금 동작 위에 상체/팔을 덧씌운다
   shove() { if (this.ready && !this.dead) this.shoveT = 0; }
   // 밀려서 휘청임
   stagger() { if (this.ready && !this.dead) this.staggerT = 0; }
+  // 밀려서 뒤로 넘어졌다가 일어남 (총 약 1초)
+  knockdown() { if (this.ready && !this.dead) { this.downT = 0; this.staggerT = 0; } }
+
+  // 넘어짐: 발을 축으로 몸 전체를 뒤로 눕혔다가 일으킨다
+  updateKnockdown(dt) {
+    if (this.downT == null || this.downT < 0) return;
+    const t = (this.downT += dt);
+    const FALL = 0.2, LIE = 0.35, UP = 0.4;
+    let k;
+    if (t < FALL) { const u = t / FALL; k = u * u; }               // 가속하며 쓰러짐
+    else if (t < FALL + LIE) k = 1 - 0.04 * Math.sin((t - FALL) * 30) * (1 - (t - FALL) / LIE); // 바닥에 부딪혀 살짝 튐
+    else if (t < FALL + LIE + UP) { const u = (t - FALL - LIE) / UP; k = 1 - u * u * (3 - 2 * u); } // 일어남
+    else { k = 0; this.downT = -1; }
+    this.model.rotation.x = -1.45 * k;
+    this.model.position.y = Math.max(this.model.position.y, 0.13 * Math.sin(Math.min(1, k) * Math.PI / 2));
+    if (t >= FALL && !this.downHit) { this.downHit = true; this.onDown?.(); }
+    if (this.downT < 0) this.downHit = false;
+  }
 
   // 뼈를 월드 기준 방향으로 돌린다(뼈 축 방향과 무관하게 동작). weight 0~1
   aimBone(bone, child, dirWorld, weight) {
@@ -127,6 +160,18 @@ export class Avatar {
     const wp = bone.parent.getWorldQuaternion(new THREE.Quaternion());
     bone.quaternion.copy(wp.invert().multiply(q.multiply(wb)));
     bone.updateMatrixWorld(true);
+  }
+
+  applyHand(w) {
+    const b = (n) => this.bones[n] || this.bones[THREE.PropertyBinding.sanitizeNodeName(n)];
+    this.group.updateMatrixWorld(true);
+    const qy = new THREE.Quaternion(); this.group.getWorldQuaternion(qy);
+    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(qy);
+    const right = new THREE.Vector3(-1, 0, 0).applyQuaternion(qy);
+    const up = new THREE.Vector3(0, 1, 0);
+    // 팔꿈치는 앞·아래, 아래팔은 입 쪽으로 접는다
+    this.aimBone(b('DEF-upper_arm.R'), b('DEF-forearm.R'), fwd.clone().multiplyScalar(0.55).addScaledVector(up, -0.75).addScaledVector(right, 0.2), w);
+    this.aimBone(b('DEF-forearm.R'), b('DEF-hand.R'), up.clone().addScaledVector(fwd, 0.15).addScaledVector(right, -0.75), w);
   }
 
   overlay(dt) {
@@ -198,13 +243,14 @@ export class Avatar {
     this.play('Death01', 0.12, kind === 'shot' || kind === 'head' ? 1.4 : 1);
   }
 
-  animate(dt, speed, { crouch = false, legs = true, dead = false, air = false } = {}) {
+  animate(dt, speed, { crouch = false, legs = true, dead = false, air = false, seated = false } = {}) {
     if (!this.ready) return;
     if (dead && !this.dead) this.die('generic');
     if (!legs) { this.severed.add('legL'); this.severed.add('legR'); }
     if (!this.dead) {
       this.tag.visible = !this.isLocal;
       if (this.gestureT > 0) { this.gestureT -= dt; this.wasAir = air; }
+      else if (seated && legs) { this.play('Sitting_Idle_Loop', 0.3); this.model.position.y = 0; }
       else if (!legs) { this.play('Swim_Fwd_Loop', 0.25, Math.max(0.4, speed / 1.6)); this.model.position.y = -0.55; }
       else {
         this.model.position.y = 0;
@@ -225,6 +271,10 @@ export class Avatar {
     } else this.tag.visible = false;
     this.mixer.update(dt);
     if (!this.dead && (this.shoveT >= 0 || this.staggerT >= 0)) this.overlay(dt);
+    if (!this.dead) this.updateKnockdown(dt);
+    this.handW += (this.handTarget - this.handW) * Math.min(1, dt * 14);
+    if (!this.dead && this.handW > 0.01) this.applyHand(this.handW);
+    else if (this.downT >= 0) { this.downT = -1; this.model.rotation.x = 0; }
     // 잘린 부위는 애니메이션 뒤에 뼈를 0으로 줄여 숨긴다
     for (const p of this.severed) for (const bn of PARTS[p]) this.bones[bn]?.scale.setScalar(0.0001);
   }

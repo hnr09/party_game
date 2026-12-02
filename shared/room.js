@@ -1,8 +1,8 @@
 // 방/라운드 진행 로직. Node 서버(WebSocket)와 브라우저 호스트(P2P) 양쪽에서 그대로 쓴다.
 // conn: { send(obj), isOpen() } 형태면 무엇이든 된다.
-import { EVENTS, EVENT_BY_ID, MAX_PLAYERS, PLAYER_COLORS } from './events.js';
+import { EVENTS, EVENT_BY_ID, MAX_PLAYERS, PLAYER_COLORS, DIFF_BY_ID } from './events.js';
 
-const INTRO_MS = 6000;
+const INTRO_MS = 11000; // 룰렛 3.5초 + 룰 설명 4.5초 + 카운트다운 3초
 const RESULT_MS = 6000;
 
 function shuffle(arr) {
@@ -14,7 +14,7 @@ export class Room {
   constructor(code, onEmpty = () => {}) {
     this.code = code; this.onEmpty = onEmpty;
     this.players = new Map(); this.host = null; this.state = 'lobby';
-    this.queue = []; this.roundIdx = -1; this.round = null; this.timers = []; this.nextId = 1;
+    this.queue = []; this.roundIdx = -1; this.round = null; this.timers = []; this.nextId = 1; this.diff = 'normal';
   }
 
   send(conn, msg) { if (conn.isOpen()) conn.send(msg); }
@@ -24,7 +24,7 @@ export class Room {
 
   lobbyState() {
     return {
-      t: 'lobby', host: this.host, state: this.state, roundIdx: this.roundIdx, totalRounds: this.queue.length,
+      t: 'lobby', host: this.host, state: this.state, diff: this.diff, roundIdx: this.roundIdx, totalRounds: this.queue.length,
       players: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, score: p.score })),
     };
   }
@@ -43,7 +43,7 @@ export class Room {
     if (this.state === 'playing' && this.round && !this.round.ended) {
       const r = this.round;
       this.send(conn, { t: 'round', idx: this.roundIdx, total: this.queue.length, eventId: r.meta.id, seed: r.seed,
-        startAt: r.startAt, duration: r.meta.duration, roles: r.roles, order: r.order, spectate: true });
+        startAt: r.startAt, duration: r.meta.duration, roles: r.roles, order: r.order, diff: this.diff, spectate: true });
     }
     return me;
   }
@@ -56,7 +56,10 @@ export class Room {
       case 'push': this.broadcast({ t: 'push', id: me.id, to: Number(msg.to) || null, d: Array.isArray(msg.d) ? msg.d.slice(0, 2).map(Number) : [0, 1] }); break;
       case 'chat': this.broadcast({ t: 'chat', id: me.id, name: me.name, text: String(msg.text || '').slice(0, 120) }); break;
       case 'start':
-        if (this.host === me.id && this.state === 'lobby') this.startMatch(Number(msg.rounds) || 8, Array.isArray(msg.events) ? msg.events : null);
+        if (this.host === me.id && this.state === 'lobby') {
+          this.diff = DIFF_BY_ID[msg.diff] ? msg.diff : 'normal';
+          this.startMatch(Number(msg.rounds) || 8, Array.isArray(msg.events) ? msg.events : null);
+        }
         break;
       case 'dead': {
         const r = this.round;
@@ -122,7 +125,7 @@ export class Room {
     for (const id of ids) status[id] = Object.values(roles).includes(id) ? 'special' : 'alive';
     this.state = 'playing';
     this.round = { meta, seed, startAt, roles, status, kills: {}, ended: false, order: ids };
-    this.broadcast({ t: 'round', idx: this.roundIdx, total: this.queue.length, eventId: meta.id, seed, startAt, duration: meta.duration, roles, order: ids });
+    this.broadcast({ t: 'round', idx: this.roundIdx, total: this.queue.length, eventId: meta.id, seed, startAt, duration: meta.duration, roles, order: ids, diff: this.diff });
     this.broadcast(this.lobbyState());
     this.later(INTRO_MS + meta.duration * 1000 + 300, () => this.endRound());
   }

@@ -2,8 +2,8 @@
 import * as THREE from 'three';
 import { room, spawnCircle, localActive } from './common.js';
 
-const MAXG = 10.4; const BREATH = 3.5;
-const level = (t) => (t < 6 ? 0 : Math.min(MAXG, ((t - 6) / 52) * MAXG));
+const MAXG = 10.4; const BREATH = 2.4;
+const level = (t) => (t < 3 ? 0 : Math.min(MAXG, ((t - 3) / 40) * MAXG));
 
 export default {
   build(ctx) {

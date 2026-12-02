@@ -19,8 +19,8 @@ export default {
     // 탄 일정
     this.shells = [];
     let id = 0;
-    for (let t = 2; t < 62; t += Math.max(0.55, 2.2 - t * 0.03)) {
-      const a = rng() * Math.PI * 2; const sp = 6 + rng() * 4 + t * 0.03;
+    for (let t = 1.5; t < ctx.tEnd; t += Math.max(0.32, 1.5 - t * 0.03)) {
+      const a = rng() * Math.PI * 2; const sp = 7.5 + rng() * 4 + t * 0.06;
       this.shells.push({ t, vx: Math.sin(a) * sp, vz: Math.cos(a) * sp, a, id: id++ });
     }
     const geo = new THREE.SphereGeometry(0.28, 10, 8);

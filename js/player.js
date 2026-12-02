@@ -52,6 +52,8 @@ export class Input {
   // 행동: 사격/작동 = 마우스 왼쪽 · Enter · E · 터치 버튼
   get fire() { return this.clicked.has(0) || this.hit('Enter') || this.hit('KeyE') || this.hit('Fire'); }
   get zoom() { return this.mouse.has(2) || this.down('KeyZ') || this.zoomToggle; }
+  get action() { return this.down('KeyE') || this.down('Enter') || this.down('Space') || this.mouse.has(0) || this.down('Fire'); }
+  get actionHit() { return this.hit('KeyE') || this.hit('Enter') || this.hit('Space') || this.clicked.has(0) || this.hit('Fire'); }
   get sprint() { return this.down('ShiftLeft') || this.down('ShiftRight') || this.down('Sprint'); }
   get crouch() { return this.down('KeyC') || this.down('ControlLeft'); }
   get jump() { return this.down('Space'); }
@@ -78,7 +80,7 @@ export class LocalPlayer {
     this.vel.set(0, 0, 0); this.onGround = false; this.crouch = false; this.legs = true;
     this.alive = true; this.finished = false; this.stamina = 1; this.ground = null; this.frozen = false;
     this.speedMul = 1; this.moving = 0; this.lastJump = 0; this.special = false;
-    this.stun = 0; this.shoveCd = 0; this.pushedBy = null; this.pushedAt = -99;
+    this.stun = 0; this.shoveCd = 0; this.pushedBy = null; this.pushedAt = -99; this.seated = false; this.hand = 0;
     this.sinceGround = 0; this.jumpBuffer = 0; this.air = false; this.jumpedAt = -1;
   }
   // 밀치기에 맞음: 수평 방향(dx,dz)으로 날아간다
@@ -87,7 +89,7 @@ export class LocalPlayer {
     const l = Math.hypot(dx, dz) || 1;
     this.vel.x = (dx / l) * power; this.vel.z = (dz / l) * power;
     this.vel.y = Math.max(this.vel.y, 4.2); this.onGround = false; this.sinceGround = 1;
-    this.stun = 0.45;
+    this.stun = 0.95; // 넘어졌다 일어나는 동안 조작 불가
   }
   get height() { return !this.legs ? PLAYER.crawlHeight : this.crouch ? PLAYER.crouchHeight : PLAYER.height; }
   get head() { return new THREE.Vector3(this.pos.x, this.pos.y + this.height - 0.12, this.pos.z); }
@@ -133,7 +135,7 @@ export class LocalPlayer {
     speed *= this.speedMul;
     // 밀려서 경직된 동안은 거의 조작이 안 된다
     this.stun = Math.max(0, this.stun - dt); this.shoveCd = Math.max(0, this.shoveCd - dt);
-    const accel = this.stun > 0 ? 1.2 : this.onGround ? 14 : 7;
+    const accel = this.stun > 0 ? (this.onGround ? 4 : 1.2) : this.onGround ? 14 : 7;
     const target = wish.multiplyScalar(speed);
     this.vel.x += (target.x - this.vel.x) * Math.min(1, accel * dt);
     this.vel.z += (target.z - this.vel.z) * Math.min(1, accel * dt);
@@ -142,7 +144,7 @@ export class LocalPlayer {
 
     // 점프: 입력 버퍼(착지 직전에 눌러도 됨) + 코요테 타임(발판 끝에서 살짝 늦게 눌러도 됨)
     if (input.hit('Space')) this.jumpBuffer = 0.14; else this.jumpBuffer -= dt;
-    const canJump = (this.onGround || this.sinceGround < 0.1) && this.vel.y <= 0.5 && this.legs && !this.crouch && !this.frozen;
+    const canJump = (this.onGround || this.sinceGround < 0.1) && this.vel.y <= 0.5 && this.legs && !this.crouch && !this.frozen && this.stun <= 0;
     if (this.jumpBuffer > 0 && canJump) {
       this.vel.y = PLAYER.jump; this.onGround = false; this.jumpBuffer = 0; this.sinceGround = 1; this.jumpedAt = performance.now();
     }
