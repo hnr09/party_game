@@ -81,10 +81,10 @@ export class Avatar {
   play(name, fade = 0.2, timeScale = 1) {
     if (!this.ready || !this.actions[name]) return;
     const a = this.actions[name];
+    if (this.cur === a) { a.timeScale += (timeScale - a.timeScale) * 0.15; return; }
     a.timeScale = timeScale;
-    if (this.cur === a) return;
     a.reset().play();
-    if (this.cur) a.crossFadeFrom(this.cur, fade, false);
+    if (this.cur) a.crossFadeFrom(this.cur, Math.max(fade, 0.12) * 1.5, true);
     this.cur = a;
   }
 
@@ -243,8 +243,10 @@ export class Avatar {
     this.play('Death01', 0.12, kind === 'shot' || kind === 'head' ? 1.4 : 1);
   }
 
-  animate(dt, speed, { crouch = false, legs = true, dead = false, air = false, seated = false } = {}) {
+  animate(dt, speedRaw, { crouch = false, legs = true, dead = false, air = false, seated = false } = {}) {
     if (!this.ready) return;
+    this.speedS = (this.speedS ?? speedRaw) + (speedRaw - (this.speedS ?? speedRaw)) * Math.min(1, dt * 10);
+    const speed = this.speedS;
     if (dead && !this.dead) this.die('generic');
     if (!legs) { this.severed.add('legL'); this.severed.add('legR'); }
     if (!this.dead) {
@@ -263,10 +265,14 @@ export class Avatar {
         if (air) { if (this.airT > 0.22) this.play('Jump_Loop', 0.15); }
         else if (this.landT > 0) { /* 착지 동작 유지 */ }
         else if (crouch) this.play(speed > 0.3 ? 'Crouch_Fwd_Loop' : 'Crouch_Idle_Loop', 0.2, Math.max(0.6, speed / 2.4));
-        else if (speed < 0.35) this.play('Idle_Loop', 0.25);
-        else if (speed < 3.2) this.play('Walk_Loop', 0.2, speed / 1.8);
-        else if (speed < 6) this.play('Jog_Fwd_Loop', 0.2, speed / 4.2);
-        else this.play('Sprint_Loop', 0.2, speed / 6.5);
+        else {
+          const n = this.cur?.getClip().name;
+          const walkUp = n === 'Walk_Loop' ? 3.6 : 2.8, jogUp = n === 'Jog_Fwd_Loop' ? 6.6 : 5.6, idleUp = n === 'Idle_Loop' ? 0.5 : 0.25;
+          if (speed < idleUp) this.play('Idle_Loop', 0.3);
+          else if (speed < walkUp) this.play('Walk_Loop', 0.25, Math.max(0.5, speed / 1.8));
+          else if (speed < jogUp) this.play('Jog_Fwd_Loop', 0.25, speed / 4.2);
+          else this.play('Sprint_Loop', 0.25, speed / 6.5);
+        }
       }
     } else this.tag.visible = false;
     this.mixer.update(dt);

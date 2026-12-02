@@ -525,10 +525,12 @@ function frame(now = performance.now()) {
     // 원격 아바타 보간
     for (const r of S.remotes.values()) {
       const prev = r.pos.clone();
-      r.pos.lerp(r.target, Math.min(1, dt * 12));
-      r.speed = r.speed * 0.8 + (prev.distanceTo(r.pos) / Math.max(dt, 1e-3)) * 0.2;
+      // 마지막 받은 위치 쪽으로 부드럽게 (멀리 튀면 바로 이동)
+      if (r.pos.distanceTo(r.target) > 4) r.pos.copy(r.target);
+      else r.pos.lerp(r.target, 1 - Math.exp(-dt * 10));
+      r.speed = r.speed * 0.85 + (prev.distanceTo(r.pos) / Math.max(dt, 1e-3)) * 0.15;
       const g = r.avatar.group; g.position.copy(r.pos);
-      let dy = r.yaw - g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.rotation.y += dy * Math.min(1, dt * 12);
+      let dy = r.yaw - g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.rotation.y += dy * (1 - Math.exp(-dt * 10));
       g.visible = !(r.flags & 8) && (S.ev?.avatarVisible ? S.ev.avatarVisible(S.ctx, r) : true);
       if ((r.flags & 2) && !r.legsGone) { r.legsGone = true; gore.legs(r.avatar); }
       r.avatar.animate(dt, r.speed, { crouch: !!(r.flags & 1), legs: !(r.flags & 2), dead: !!(r.flags & 4) || !r.alive, air: !!(r.flags & 32), seated: !!(r.flags & 64) });

@@ -140,7 +140,11 @@ export class LocalPlayer {
     this.vel.x += (target.x - this.vel.x) * Math.min(1, accel * dt);
     this.vel.z += (target.z - this.vel.z) * Math.min(1, accel * dt);
     this.moving = len > 0.05 ? Math.hypot(this.vel.x, this.vel.z) : Math.hypot(this.vel.x, this.vel.z) * 0.5;
-    if (len > 0.05) this.yaw = Math.atan2(this.vel.x, this.vel.z);
+    if (len > 0.05) {
+      const target = Math.atan2(this.vel.x, this.vel.z);
+      let dy = target - this.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy));
+      this.yaw += dy * Math.min(1, dt * 14);
+    }
 
     // 점프: 입력 버퍼(착지 직전에 눌러도 됨) + 코요테 타임(발판 끝에서 살짝 늦게 눌러도 됨)
     if (input.hit('Space')) this.jumpBuffer = 0.14; else this.jumpBuffer -= dt;
@@ -149,7 +153,8 @@ export class LocalPlayer {
       this.vel.y = PLAYER.jump; this.onGround = false; this.jumpBuffer = 0; this.sinceGround = 1; this.jumpedAt = performance.now();
     }
     // 올라갈 때보다 떨어질 때 중력을 세게 → 붕 뜨지 않는 묵직한 점프. 버튼을 일찍 떼면 낮게 뛴다
-    const g = this.vel.y > 0 ? (input.jump ? PLAYER.gravity : PLAYER.fallGravity) : PLAYER.fallGravity;
+    // 점프 높이는 하나로 통일 (누르는 길이와 무관)
+    const g = this.vel.y > 0 ? PLAYER.gravity : PLAYER.fallGravity;
     this.vel.y -= g * dt;
     if (this.vel.y < -40) this.vel.y = -40;
 
