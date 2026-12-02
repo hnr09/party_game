@@ -41,7 +41,7 @@ export class Room {
       if (this.state === 'playing' && this.round && !this.round.ended) {
         const r = this.round;
         this.send(conn, { t: 'round', idx: this.roundIdx, total: this.queue.length, eventId: r.meta.id, seed: r.seed,
-          startAt: r.startAt, duration: r.meta.duration, roles: r.roles, order: r.order, diff: this.diff, spectate: true });
+          startAt: r.startAt, duration: this.rot ? this.rot.dur : r.meta.duration, roles: r.roles, order: r.order, diff: this.diff, spectate: true, turn: this.rot ? this.rot.k + 1 : undefined, turns: this.rot ? this.rot.turns.length : undefined });
       }
       return back;
     }
@@ -57,7 +57,7 @@ export class Room {
     if (this.state === 'playing' && this.round && !this.round.ended) {
       const r = this.round;
       this.send(conn, { t: 'round', idx: this.roundIdx, total: this.queue.length, eventId: r.meta.id, seed: r.seed,
-        startAt: r.startAt, duration: r.meta.duration, roles: r.roles, order: r.order, diff: this.diff, spectate: true });
+        startAt: r.startAt, duration: this.rot ? this.rot.dur : r.meta.duration, roles: r.roles, order: r.order, diff: this.diff, spectate: true, turn: this.rot ? this.rot.k + 1 : undefined, turns: this.rot ? this.rot.turns.length : undefined });
     }
     return me;
   }
@@ -148,6 +148,13 @@ export class Room {
     if (this.roundIdx >= this.queue.length) return this.finishMatch();
     const meta = EVENT_BY_ID[this.queue[this.roundIdx]];
     const ids = shuffle([...this.players.keys()]);
+    // 돌아가며 맡는 특수 역할(감시탑): 모두가 한 번씩 저격수, 턴 점수를 합산
+    this.rot = null;
+    if (meta.rotate && ids.length >= 2) {
+      const n = ids.length;
+      this.rot = { meta, order: ids, turns: shuffle([...ids]), k: 0, acc: {}, kills: {}, dur: Math.max(36, Math.min(60, 68 - 4 * n)) };
+      return this.startTurn();
+    }
     const roles = {};
     if (meta.role) {
       const need = meta.role === 'sniper' ? 2 : 3;
@@ -162,6 +169,23 @@ export class Room {
     this.broadcast({ t: 'round', idx: this.roundIdx, total: this.queue.length, eventId: meta.id, seed, startAt, duration: meta.duration, roles, order: ids, diff: this.diff });
     this.broadcast(this.lobbyState());
     this.later(INTRO_MS + meta.duration * 1000 + 300, () => this.endRound());
+  }
+
+  startTurn() {
+    const R = this.rot; const meta = R.meta;
+    const sniper = R.turns[R.k];
+    const ids = R.order.filter((id) => this.players.has(id));
+    const roles = { [meta.role]: sniper };
+    const intro = R.k === 0 ? INTRO_MS : 5500;
+    const startAt = Date.now() + intro;
+    const seed = Math.floor(Math.random() * 2 ** 31);
+    const status = {};
+    for (const id of ids) status[id] = id === sniper ? 'special' : 'alive';
+    this.state = 'playing';
+    this.round = { meta, seed, startAt, roles, status, kills: {}, ended: false, order: ids, deaths: [], finishes: [], causes: {} };
+    this.broadcast({ t: 'round', idx: this.roundIdx, total: this.queue.length, eventId: meta.id, seed, startAt, duration: R.dur, roles, order: ids, diff: this.diff, turn: R.k + 1, turns: R.turns.length });
+    this.broadcast(this.lobbyState());
+    this.later(intro + R.dur * 1000 + 300, () => this.endRound());
   }
 
   checkEnd() {
@@ -180,7 +204,35 @@ export class Room {
     if (!r || r.ended) return;
     r.ended = true;
     this.clearTimers();
-    const before = this.rankMap();
+    const results = this.computeResults(r);
+    // 돌아가며 저격: 턴 점수를 쌓아 두고 다음 턴으로
+    if (this.rot) {
+      const R = this.rot;
+      for (const x of results) { R.acc[x.id] = (R.acc[x.id] || 0) + x.gain; if (x.special) R.kills[x.id] = (R.kills[x.id] || 0) + (r.kills[x.id] || 0); }
+      R.k++;
+      const live = R.turns.slice(R.k).filter((id) => this.players.has(id));
+      if (live.length && this.players.size >= 2) {
+        R.turns = [...R.turns.slice(0, R.k), ...live];
+        this.state = 'result';
+        this.broadcast({ t: 'turnEnd', results, turn: R.k, turns: R.turns.length, next: R.turns[R.k] });
+        return this.later(4000, () => this.startTurn());
+      }
+      // 마지막 턴: 합계로 순위를 매겨 점수판으로
+      const ids = Object.keys(R.acc).map(Number).filter((id) => this.players.has(id)).sort((a, b) => R.acc[b] - R.acc[a]);
+      const merged = []; let place = 0; let prev = null;
+      ids.forEach((id, i) => {
+        if (R.acc[id] !== prev) { place = i + 1; prev = R.acc[id]; }
+        const p = this.players.get(id);
+        merged.push({ id, name: p.name, color: p.color, place, ok: R.acc[id] > 0, gain: R.acc[id], cause: `턴 합계 · 저격 처치 ${R.kills[id] || 0}`, special: false, sum: true });
+      });
+      this.rot = null;
+      return this.applyResults(r, merged);
+    }
+    this.applyResults(r, results);
+  }
+
+  // 한 판(또는 한 턴)의 순위와 점수 계산 — 점수는 아직 더하지 않는다
+  computeResults(r) {
     const racers = Object.keys(r.status).map(Number).filter((id) => r.status[id] !== 'special' && this.players.has(id));
     const N = racers.length;
     const survive = r.meta.mode === 'survive';
@@ -199,7 +251,6 @@ export class Room {
         const p = this.players.get(id);
         const ok = r.status[id] === 'done' || (survive && r.status[id] === 'alive');
         const gain = Math.max(0, N - place) + (ok ? 2 : 0);
-        p.score += gain;
         results.push({ id, name: p.name, color: p.color, place, ok, gain, cause: ok ? '' : (r.causes[id] || '시간 초과'), special: false });
       }
       place += g.length;
@@ -207,11 +258,17 @@ export class Room {
     for (const id of Object.keys(r.status).map(Number)) {
       if (r.status[id] !== 'special') continue;
       const p = this.players.get(id); if (!p) continue;
-      const gain = (r.kills[id] || 0) * 2; p.score += gain;
+      const gain = (r.kills[id] || 0) * 2;
       results.push({ id, name: p.name, color: p.color, place: 0, ok: gain > 0, gain, cause: `처치 ${r.kills[id] || 0}`, special: true });
     }
+    return results;
+  }
+
+  applyResults(r, results) {
+    const before = this.rankMap();
+    for (const x of results) { const p = this.players.get(x.id); if (p) p.score += x.gain; }
     const after = this.rankMap();
-    for (const x of results) { x.total = this.players.get(x.id).score; x.prevRank = before[x.id]; x.newRank = after[x.id]; }
+    for (const x of results) { x.total = this.players.get(x.id)?.score ?? 0; x.prevRank = before[x.id]; x.newRank = after[x.id]; }
     this.state = 'result';
     this.broadcast({ t: 'roundEnd', eventId: r.meta.id, results, idx: this.roundIdx, total: this.queue.length,
       board: [...this.players.values()].map((p) => ({ id: p.id, name: p.name, color: p.color, score: p.score, prevRank: before[p.id], newRank: after[p.id] })) });

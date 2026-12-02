@@ -98,6 +98,7 @@ function onMessage(m) {
     case 'push': onPush(m); break;
     case 'finish': feed(`✓ ${nameOf(m.id)} 생존`, '#8fb27b'); break;
     case 'roundEnd': endRound(m); break;
+    case 'turnEnd': showTurnEnd(m); break;
     case 'final': showFinal(m.ranking); break;
     case 'leave': { const r = S.remotes.get(m.id); if (r) { world.scene.remove(r.avatar.group); S.remotes.delete(m.id); } break; }
     case 'chat': feed(`${m.name}: ${m.text}`); break;
@@ -236,14 +237,15 @@ function startRound(m) {
   $('#lobby').classList.add('hidden'); $('#result').classList.add('hidden');
   const intro = $('#intro');
   showRoulette(meta, m.startAt);
-  intro.querySelector('.round-no').textContent = `제 ${m.idx + 1} 처형 / ${m.total} · 난이도 ${S.ctx.diffName}`;
+  intro.querySelector('.round-no').textContent = `제 ${m.idx + 1} 처형 / ${m.total} · 난이도 ${S.ctx.diffName}${m.turns ? ` · 저격수 교대 ${m.turn} / ${m.turns}` : ''}`;
   intro.querySelector('.ev-name').textContent = meta.name;
   intro.querySelector('.ev-desc').textContent = meta.desc;
   const roleText = { sniper: '당신은 저격수다. 좌클릭 사격 · 우클릭 조준경. 아무도 통로에 닿지 못하게 하라.',
     warden: '당신은 통제자다. 1~6 키로 구역 함정을 작동하라. 정체를 들키지 마라.' };
   const botText = m.roles?.sniper === 'BOT' ? '초소에는 자동 사수가 있다.' : m.roles?.warden === 'BOT' ? '통제실은 자동으로 작동한다.' : '';
   intro.querySelector('.ev-role').textContent = S.ctx.role ? roleText[S.ctx.role] : (m.roles?.sniper && m.roles.sniper !== 'BOT'
-    ? `저격수: ${nameOf(m.roles.sniper)}` : botText);
+    ? `${m.turns ? `[${m.turn}/${m.turns}번째 저격수] ` : '저격수: '}${nameOf(m.roles.sniper)}` : botText);
+  if (m.turn > 1) intro.querySelector('.ev-name').textContent = `${meta.name} — 교대`;
   $('#hud').classList.remove('hidden');
   $('#hudName').textContent = meta.name;
   sfx.alarm();
@@ -311,7 +313,7 @@ function endRound(m) {
   m.results = m.results.map((r) => ({ place: 0, color: '#c9c1b4', cause: '', ...r }));
   const placeRows = [...m.results].sort((a, b) => (a.special - b.special) || (a.place - b.place)).map((r) =>
     `<tr><td class="pl">${r.special ? '특수' : r.place + '위'}</td><td style="color:${r.color}">${esc(r.name)}${r.id === S.myId ? ' (나)' : ''}</td>
-     <td class="${r.ok ? 'ok' : 'no'}">${r.special ? esc(r.cause) : r.ok ? '생존' : esc(r.cause || '사망')}</td><td class="gain">+${r.gain}</td></tr>`).join('');
+     <td class="${r.ok ? 'ok' : 'no'}">${r.special || r.sum ? esc(r.cause) : r.ok ? '생존' : esc(r.cause || '사망')}</td><td class="gain">+${r.gain}</td></tr>`).join('');
   const board = [...(m.board || [])].sort((a, b) => a.prevRank - b.prevRank);
   const H = 34;
   const boardRows = board.map((p) => {
@@ -342,6 +344,18 @@ function endRound(m) {
     }
     sfx.tick();
   }, 1300);
+}
+
+// 돌아가며 저격: 턴 결과를 잠깐 보여 주고 다음 저격수 안내
+function showTurnEnd(m) {
+  S.phase = 'result'; local.frozen = true; center('', 0);
+  const rows = [...m.results].sort((a, b) => (a.special - b.special) || (a.place - b.place)).map((r) =>
+    `<tr><td class="pl">${r.special ? '저격수' : r.place + '위'}</td><td style="color:${r.color}">${esc(r.name)}${r.id === S.myId ? ' (나)' : ''}</td>
+     <td class="${r.ok ? 'ok' : 'no'}">${r.special ? esc(r.cause) : r.ok ? '통로 도달' : esc(r.cause || '사망')}</td><td class="gain">+${r.gain}</td></tr>`).join('');
+  $('#result').classList.remove('wide');
+  $('#result').innerHTML = `<h2>저격수 교대 ${m.turn} / ${m.turns} 결과</h2><table class="places">${rows}</table>
+    <p class="hint">다음 저격수: <b style="color:#e3b04b">${esc(nameOf(m.next))}</b> — 점수는 모든 턴이 끝난 뒤 합산</p>`;
+  $('#result').classList.remove('hidden');
 }
 
 function showFinal(ranking) {

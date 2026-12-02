@@ -5,8 +5,8 @@
 export const EVENTS = [
   { id: 'minefield',   name: '지뢰 회랑',     mode: 'reach',   duration: 100,
     desc: '탐지기 신호음을 들으며 지뢰밭을 건너라. 한 번 밟으면 다리를 잃고 기어가야 한다. 폭발은 주변 사람도 휘말리고, 시체는 길을 막는다. 뒤에서 분쇄기가 다가온다.' },
-  { id: 'sniper',      name: '감시탑',        mode: 'reach',   duration: 85, role: 'sniper',
-    desc: '한 명은 초소의 저격수. 나머지는 붉은 레이저를 보며 엄폐물을 타고 초소 아래를 지나 지하 통로까지 가라. 머리는 즉사, 몸은 한 번 버티지만 느려진다.' },
+  { id: 'sniper',      name: '감시탑',        mode: 'reach',   duration: 85, role: 'sniper', rotate: true,
+    desc: '모두가 한 번씩 돌아가며 초소의 저격수가 된다. 나머지는 붉은 레이저를 보며 엄폐물을 타고 초소 아래를 지나 지하 통로까지 가라. 머리는 즉사, 몸은 한 번 버티지만 느려진다.' },
   { id: 'debris',      name: '부유 잔해',     mode: 'survive', duration: 60,
     desc: '밟은 잔해는 잠시 후 무너진다. 끝까지 발 디딜 곳을 찾아라.' },
   { id: 'wrongway',    name: '역행 에스컬레이터', mode: 'survive', duration: 60,
