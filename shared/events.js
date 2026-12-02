@@ -53,6 +53,10 @@ export const EVENTS = [
     desc: '기계 거미가 가장 가까운 사람의 등에 붙는다. 째깍임이 끝나면 허리가 꺾인다. 붙었다면 다른 사람을 밀쳐(F·좌클릭) 넘겨라. 거미는 점점 빨라진다.' },
   { id: 'sorting',     name: '분류 작업',     mode: 'survive', duration: 75, lastStanding: true,
     desc: '작업대의 물건이 기계 장치면 ◀(A·←) 재활용, 예술품이면 ▶(D·→) 소각. 맞으면 +1, 틀리면 -1. 일정 시간마다 최하위가 압착된다.' },
+  { id: 'scrap',       name: '폐물 발판',     mode: 'survive', duration: 75,
+    desc: '발판 위로 폐물이 쏟아진다. E로 들고 E로 던져라(남에게 던져도 된다). 내 발판에 폐물이 한계 이상 오래 쌓이면 피스톤이 내려온다. 맞으면 넘어지고 밀려난다.' },
+  { id: 'crates',      name: '상자 쟁탈',     mode: 'survive', duration: 75,
+    desc: '가운데 상자를 E로 들어 내 기지에 내려놓아라. 남의 기지에서 훔쳐도 된다. 밀치면 상자를 떨어뜨린다. 끝났을 때 상자가 가장 적은 사람이 제거된다.' },
   { id: 'electric',    name: '누전 수조',     mode: 'survive', duration: 65,
     desc: '물이 깜빡이면 곧 전류가 흐른다. 떠다니는 절연판 위로 올라가라.' },
 ];

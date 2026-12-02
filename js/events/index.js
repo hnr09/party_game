@@ -24,8 +24,10 @@ import smoke from './smoke.js';
 import train from './train.js';
 import spider from './spider.js';
 import sorting from './sorting.js';
+import scrap from './scrap.js';
+import crates from './crates.js';
 
 export const MODULES = {
   minefield, sniper, debris, wrongway, footing, tunnel, rebound, press, filter, spine,
-  gas, warden, redlight, assembly, memory, searchlight, collapse, sweeper, incinerator, electric, stairs, meal, smoke, train, spider, sorting,
+  gas, warden, redlight, assembly, memory, searchlight, collapse, sweeper, incinerator, electric, stairs, meal, smoke, train, spider, sorting, scrap, crates,
 };
