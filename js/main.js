@@ -218,10 +218,11 @@ function onLobby(m) {
     const av = new Avatar(p.color, p.name);
     world.scene.add(av.group);
     av.setHat(p.hat);
+    av.onClap = () => sfx.click();
     S.remotes.set(p.id, { id: p.id, name: p.name, avatar: av, pos: new THREE.Vector3(0, -50, 0), target: new THREE.Vector3(0, -50, 0),
       yaw: 0, flags: 0, alive: true, seen: false, speed: 0 });
   }
-  if (!S.localAvatar && me) { S.localAvatar = new Avatar(me.color, me.name); world.scene.add(S.localAvatar.group); S.localAvatar.tag.visible = false; S.localAvatar.isLocal = true; }
+  if (!S.localAvatar && me) { S.localAvatar = new Avatar(me.color, me.name); world.scene.add(S.localAvatar.group); S.localAvatar.tag.visible = false; S.localAvatar.isLocal = true; S.localAvatar.onClap = () => sfx.click(); }
   // 꾸미기 변경 반영
   for (const p of m.players) {
     const av = p.id === S.myId ? S.localAvatar : S.remotes.get(p.id)?.avatar;
@@ -247,7 +248,7 @@ function renderPickers() {
   const ICO = { none: '🚫', tophat: '🎩', hardhat: '⛑', cone: '🚧', bucket: '🪣', gasmask: '😷', crown: '👑', antenna: '📡', paperbag: '🛍', halo: '😇' };
   $('#hatPick').innerHTML = HATS.map((h) => `<button data-h="${h.id}" class="${(me.hat || 'none') === h.id ? 'sel' : ''}"><i>${ICO[h.id]}</i>${h.name}</button>`).join('');
 }
-const EMO_ICO = { dance: '💃', wave: '👋', talk: '💬', punch: '👊', magic: '✨', sit: '🪑' };
+const EMO_ICO = { dance: '💃', beckon: '🫴', point: '🤣', clap: '👏', shake: '🍑', flex: '💪' };
 $('#emotePick').innerHTML = EMOTES.map((e, i) => `<button data-e="${e.id}"><i>${EMO_ICO[e.id]}</i>${i + 1} ${e.name}</button>`).join('');
 $('#colorPick').addEventListener('click', (e) => { const b = e.target.closest('button[data-c]'); if (!b || b.classList.contains('taken')) return; LOOK.color = b.dataset.c; saveLook(); sendLook(); applyLookNow(); });
 $('#hatPick').addEventListener('click', (e) => { const b = e.target.closest('button[data-h]'); if (!b) return; LOOK.hat = b.dataset.h; saveLook(); sendLook(); applyLookNow(); });
