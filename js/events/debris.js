@@ -38,7 +38,7 @@ export default {
   },
 
   touch(ctx, tile) {
-    if (tile.fallAt !== null || tile.sent || ctx.t < 0) return;
+    if (tile.fallAt !== null || tile.sent || ctx.t < 2) return; // 시작 2초는 밟아도 버틴다
     tile.sent = true;
     ctx.send({ k: 't', i: tile.i });
   },
