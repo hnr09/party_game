@@ -390,7 +390,8 @@ export class Avatar {
     if (!legs) { this.severed.add('legL'); this.severed.add('legR'); }
     if (!this.dead) {
       this.tag.visible = !this.isLocal;
-      if (this.emote && (seated || !legs)) this.stopEmote();
+      // 움직이거나 점프·숙이기를 하면 감정 표현은 바로 끝난다
+      if (this.emote && (seated || !legs || speed >= 0.6 || air || crouch)) { const wasClip = !!this.emote.clip; this.stopEmote(); if (wasClip) this.restartNext = true; }
       // 클립 감정 표현: 서 있으면 전신, 움직이면 상체만 덧씌움
       if (this.emote?.clip && this.emoteClip(dt, speed >= 0.6 || air || crouch)) { /* 전신 감정 표현 */ }
       else if (this.gestureT > 0) { this.gestureT -= dt; this.wasAir = air; }
