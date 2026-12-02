@@ -19,13 +19,21 @@
   <div id="bloodflash"></div>
 
   <!-- 접속 화면 -->
-  <section id="join" class="panel">
-    <h1>폐기 구역</h1>
-    <p class="sub">스무 개의 처형장. 살아서 나가는 자만 점수를 얻는다.</p>
-    <label>이름 <input id="name" maxlength="14" autocomplete="off"></label>
-    <label>방 코드 <input id="room" maxlength="8" autocomplete="off"></label>
-    <button id="joinBtn">입장</button>
-    <p class="hint">같은 방 코드를 입력한 사람끼리 최대 8명까지 함께 플레이합니다. 링크(방 코드 포함)를 친구에게 보내면 됩니다. 방을 처음 만든 사람의 브라우저가 서버 역할을 하므로, 방장은 탭을 닫지 마세요.</p>
+  <section id="join">
+    <div class="sign-wrap">
+      <div class="sign">
+        <span class="bolt b1"></span><span class="bolt b2"></span><span class="bolt b3"></span><span class="bolt b4"></span>
+        <div class="sign-kicker">PARTY OF THE DISCARDED · 실험체 수용소</div>
+        <h1 class="neon" data-text="폐기 구역">폐기<span class="dead">구</span>역</h1>
+        <div class="sign-tag">서른한 개의 처형장 — 살아서 나가는 자만 점수를 얻는다</div>
+      </div>
+    </div>
+    <div class="join-card">
+      <label>이름 <input id="name" maxlength="14" autocomplete="off"></label>
+      <label>방 코드 <input id="room" maxlength="8" autocomplete="off"></label>
+      <button id="joinBtn">입장</button>
+      <p class="hint">같은 방 코드를 입력한 사람끼리 최대 8명까지. 대기실의 초대 링크를 친구에게 보내세요.</p>
+    </div>
   </section>
 
   <!-- 로비 -->

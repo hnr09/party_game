@@ -642,5 +642,5 @@ if (params.get('auto')) setTimeout(() => $('#joinBtn').click(), 100);
 // 접속 전 배경: 빈 대기실을 천천히 비춘다
 loadMap(lobbyMap, { seed: 7, roles: {}, order: [], duration: 9999, startAt: Date.now() });
 local.frozen = true;
-rig.mode = 'free'; rig.freePos.set(6, 3, -6); rig.yaw = -0.8; rig.pitch = -0.1;
+rig.mode = 'free'; rig.freePos.set(-4, 2.6, -8.5); rig.yaw = 0.35; rig.pitch = -0.12;
 frame();

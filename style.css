@@ -196,3 +196,53 @@ input[type=range]::-webkit-slider-runnable-track { height: 6px; border-radius: 9
 input[type=range]::-moz-range-track { height: 6px; border-radius: 999px; background: rgba(255,255,255,0.14); }
 input[type=range]::-webkit-slider-thumb { -webkit-appearance: none; width: 22px; height: 22px; margin-top: -8px; border-radius: 50%; background: var(--blood2); border: 2px solid #fbe9dc; box-shadow: 0 2px 8px rgba(0,0,0,0.5); }
 input[type=range]::-moz-range-thumb { width: 18px; height: 18px; border-radius: 50%; background: var(--blood2); border: 2px solid #fbe9dc; }
+
+/* ===== 시작 화면: 지지직거리는 입체 간판 ===== */
+#join { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; justify-content: center; align-items: flex-start;
+  gap: 28px; padding: 32px clamp(20px, 6vw, 96px);
+  background: linear-gradient(90deg, rgba(4,3,3,0.92) 0%, rgba(6,5,4,0.7) 38%, rgba(6,5,4,0.15) 70%, transparent 100%),
+              linear-gradient(0deg, rgba(0,0,0,0.6), transparent 35%); }
+#join::after { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0.18;
+  background: repeating-linear-gradient(0deg, rgba(0,0,0,0.55) 0 1px, transparent 1px 3px); }
+.sign-wrap { perspective: 900px; perspective-origin: 0% 50%; animation: sway 7s ease-in-out infinite; transform-origin: 30% 0; }
+@keyframes sway { 0%, 100% { transform: rotateZ(-0.6deg); } 50% { transform: rotateZ(0.5deg); } }
+/* 간판판: 왼쪽은 튀어나오고 오른쪽은 들어간 입체 */
+.sign { position: relative; padding: 22px 46px 22px 34px; transform: rotateY(24deg) rotateX(4deg); transform-origin: left center; transform-style: preserve-3d;
+  background: linear-gradient(135deg, #2a2420, #15110f 55%, #0c0a09); border: 2px solid #3d332b; border-radius: 6px;
+  box-shadow: -18px 22px 40px rgba(0,0,0,0.75), inset 0 0 40px rgba(0,0,0,0.85), inset 0 1px 0 rgba(255,220,180,0.08),
+              0 0 60px -10px rgba(220,40,20,0.45); }
+/* 판 두께 (오른쪽 옆면) */
+.sign::before { content: ""; position: absolute; top: 4px; bottom: -6px; right: -16px; width: 16px; transform: skewY(-38deg); transform-origin: left;
+  background: linear-gradient(90deg, #120e0c, #050404); border-radius: 0 4px 4px 0; }
+/* 녹, 얼룩 */
+.sign::after { content: ""; position: absolute; inset: 0; border-radius: 6px; pointer-events: none; mix-blend-mode: overlay; opacity: 0.55;
+  background: radial-gradient(circle at 12% 80%, rgba(140,60,20,0.6), transparent 30%), radial-gradient(circle at 88% 20%, rgba(120,50,20,0.5), transparent 25%),
+              radial-gradient(circle at 60% 110%, rgba(0,0,0,0.9), transparent 40%); }
+.bolt { position: absolute; width: 10px; height: 10px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #8a7a6a, #2a2420); box-shadow: 0 1px 2px #000; }
+.b1 { left: 10px; top: 10px; } .b2 { right: 10px; top: 10px; } .b3 { left: 10px; bottom: 10px; } .b4 { right: 10px; bottom: 10px; }
+.sign-kicker { font-size: 12px; letter-spacing: 6px; color: #8a7c6a; font-weight: 700; margin-bottom: 4px; }
+.sign-tag { margin-top: 8px; font-size: clamp(13px, 1.6vw, 16px); color: #c9bba8; letter-spacing: 1px; }
+/* 네온 글자 */
+.neon { position: relative; margin: 0; font-size: clamp(64px, 12vw, 148px); font-weight: 900; line-height: 1.02; letter-spacing: 0.08em; color: #ffd7c8;
+  text-shadow: 0 0 4px #fff2ea, 0 0 12px #ff5a3c, 0 0 28px #ff2a10, 0 0 60px #d61a08, 0 0 110px #a01005;
+  animation: neonFlick 6s infinite steps(1); }
+.neon .dead { animation: deadFlick 2.7s infinite steps(1); }
+@keyframes neonFlick { 0%, 100% { opacity: 1; } 8% { opacity: 0.55; } 8.6% { opacity: 1; } 41% { opacity: 1; } 41.4% { opacity: 0.2; } 42% { opacity: 1; } 42.4% { opacity: 0.4; } 43% { opacity: 1; } 77% { opacity: 0.8; } 77.5% { opacity: 1; } }
+/* 한 글자는 접촉 불량 */
+@keyframes deadFlick { 0%, 100% { color: #ffd7c8; text-shadow: inherit; } 18% { color: #3a1a14; text-shadow: none; } 21% { color: #ffd7c8; } 23% { color: #3a1a14; text-shadow: none; } 26% { color: #ffd7c8; } 64% { color: #5a2a20; text-shadow: 0 0 6px #6a1a10; } 66% { color: #ffd7c8; } }
+/* 지지직: 위아래로 찢어지는 잔상 */
+.neon::before, .neon::after { content: attr(data-text); position: absolute; inset: 0; pointer-events: none; }
+.neon::before { color: #ff3a1a; text-shadow: none; opacity: 0.75; clip-path: inset(0 0 0 0); animation: glitchA 3.4s infinite steps(1); }
+.neon::after { color: #49e0ff; text-shadow: none; opacity: 0.55; mix-blend-mode: screen; clip-path: inset(0 0 0 0); animation: glitchB 4.1s infinite steps(1); }
+@keyframes glitchA { 0%, 100% { transform: none; clip-path: inset(0 0 100% 0); } 12% { transform: translate(-5px, 1px); clip-path: inset(18% 0 62% 0); } 13% { transform: translate(4px, -1px); clip-path: inset(55% 0 20% 0); }
+  14% { clip-path: inset(0 0 100% 0); } 58% { transform: translate(-8px, 0); clip-path: inset(70% 0 8% 0); } 59% { clip-path: inset(0 0 100% 0); } }
+@keyframes glitchB { 0%, 100% { transform: none; clip-path: inset(100% 0 0 0); } 33% { transform: translate(6px, 0); clip-path: inset(35% 0 45% 0); } 34% { transform: translate(-3px, 2px); clip-path: inset(10% 0 78% 0); }
+  35% { clip-path: inset(100% 0 0 0); } 81% { transform: translate(7px, -1px); clip-path: inset(48% 0 30% 0); } 82% { clip-path: inset(100% 0 0 0); } }
+/* 입력 카드 */
+.join-card { width: min(380px, 100%); padding: 20px 22px; border-radius: 12px; background: rgba(14,12,11,0.78); border: 1px solid var(--edge);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); box-shadow: 0 16px 40px rgba(0,0,0,0.6); margin-left: 6px; }
+.join-card label:first-child { margin-top: 0; }
+@media (max-width: 640px) { .sign { transform: rotateY(14deg); padding: 16px 26px 16px 22px; } #join { gap: 18px; } }
+@media (max-height: 520px) { .neon { font-size: clamp(48px, 9vw, 90px); } #join { gap: 14px; flex-direction: row; align-items: center; } .join-card { padding: 14px 16px; } }
+@media (prefers-reduced-motion: reduce) { .neon, .neon .dead, .neon::before, .neon::after, .sign-wrap { animation: none; } }
+body.lowfx #join::after { display: none; }
