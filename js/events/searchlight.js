@@ -5,6 +5,7 @@ import { spawnRow, localActive, sign } from './common.js';
 const LEN = 80; const W = 40; const CATCH = 0.35;
 
 export default {
+  view: 'top', topView: { dist: 24, pitch: -1.36, yaw: 0 },
   build(ctx) {
     const { world, mat, rng } = ctx;
     world.atmosphere({ fog: 0x05060a, density: 0.02, ambient: 0x1c2230, ambientI: 0.4, hemi: 0x1a2030 });

@@ -50,7 +50,8 @@ export class Room {
     const color = PLAYER_COLORS.find((c) => !used.has(c)) || PLAYER_COLORS[0];
     const me = { id: this.nextId++, conn, name: String(msg.name || '무명').slice(0, 14), color, score: 0, token: Math.random().toString(36).slice(2) + Date.now().toString(36) };
     this.players.set(me.id, me);
-    if (!this.host) this.host = me.id;
+    // 방장이 없거나 끊긴 상태면 새로 온 사람이 방장
+    if (!this.host || !this.players.get(this.host) || this.players.get(this.host).dc) this.host = me.id;
     this.send(conn, { t: 'welcome', id: me.id, room: this.code, serverTime: Date.now(), token: me.token });
     this.broadcast(this.lobbyState());
     // 진행 중인 라운드에 늦게 들어오면 관전자로 참가

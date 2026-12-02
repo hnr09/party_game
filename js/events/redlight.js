@@ -39,7 +39,12 @@ export default {
     }
     this.cur = null;
   },
-  spawn(ctx, i, n) { return spawnRow(i, n, { z: -2.5, spacing: 2 }); },
+  spawn(ctx, i, n) { return spawnRow(i, n, { z: 1.5, spacing: 2 }); },
+  // 출발선 뒤 높은 곳에서 감시자를 정면으로 보는 시점 (내가 전진하면 따라온다)
+  camera(ctx) {
+    const z = THREE.MathUtils.clamp(ctx.local.alive ? ctx.local.pos.z : 10, 1, LEN - 16);
+    return { pos: new THREE.Vector3(0, 7.5, Math.max(-4.8, z - 6.5)), look: new THREE.Vector3(0, 1, z + 10), fov: 64 };
+  },
 
   phase(t) { let p = this.phases[0]; for (const x of this.phases) { if (x.t <= t) p = x; else break; } return p; },
 

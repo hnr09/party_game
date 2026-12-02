@@ -17,6 +17,14 @@ const input = new Input(world.renderer.domElement);
 const rig = new CameraRig(world.camera);
 const local = new LocalPlayer();
 const fx = new FX(world);
+// 내 캐릭터 표시: 발밑 고리 + 머리 위 화살표 (내 화면에만)
+const meMark = new THREE.Group();
+const meRing = new THREE.Mesh(new THREE.RingGeometry(0.45, 0.62, 32), new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.85, depthWrite: false, side: THREE.DoubleSide }));
+meRing.rotation.x = -Math.PI / 2; meRing.position.y = 0.04; meRing.renderOrder = 5;
+const meArrow = new THREE.Mesh(new THREE.ConeGeometry(0.16, 0.3, 4), new THREE.MeshBasicMaterial({ color: 0xffffff, depthTest: false, transparent: true }));
+meArrow.rotation.x = Math.PI; meArrow.renderOrder = 11;
+meMark.add(meRing, meArrow);
+world.scene.add(meMark);
 const gore = new Gore(world);
 // 기존 fx.blood 호출은 핏방울 분사로 대체
 fx.blood = (pos) => gore.spray(pos.clone().add(new THREE.Vector3(0, 1.1, 0)), new THREE.Vector3(Math.random() - 0.5, 0.5, Math.random() - 0.5), { n: 20, speed: 4 });
@@ -468,6 +476,19 @@ function frame() {
       a.animate(dt, local.moving, { crouch: local.crouch, legs: local.legs, dead: !local.alive, air: local.air && local.alive, seated: !!local.seated });
       a.handToMouth(local.hand || 0);
     }
+    // 내 표시
+    {
+      const show = !!S.localAvatar && local.alive && !local.finished && !S.spectate && !rig.isFirst && !local.hidden && !S.ev.hideSelf && S.phase !== 'join';
+      meMark.visible = show;
+      if (show) {
+        meMark.position.copy(local.pos);
+        const c = new THREE.Color(S.myColor || '#ffffff');
+        meRing.material.color.copy(c); meArrow.material.color.copy(c).lerp(new THREE.Color(0xffffff), 0.3);
+        meArrow.position.y = local.height + 0.75 + Math.sin(elapsed * 4) * 0.08;
+        meArrow.rotation.y += dt * 2;
+        const far = rig.top || rig.fixed; meArrow.scale.setScalar(far ? 1.8 : 1); meRing.scale.setScalar(far ? 1.3 : 1);
+      }
+    }
     // 원격 아바타 보간
     for (const r of S.remotes.values()) {
       const prev = r.pos.clone();
@@ -475,7 +496,7 @@ function frame() {
       r.speed = r.speed * 0.8 + (prev.distanceTo(r.pos) / Math.max(dt, 1e-3)) * 0.2;
       const g = r.avatar.group; g.position.copy(r.pos);
       let dy = r.yaw - g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.rotation.y += dy * Math.min(1, dt * 12);
-      g.visible = !(r.flags & 8);
+      g.visible = !(r.flags & 8) && (S.ev?.avatarVisible ? S.ev.avatarVisible(S.ctx, r) : true);
       if ((r.flags & 2) && !r.legsGone) { r.legsGone = true; gore.legs(r.avatar); }
       r.avatar.animate(dt, r.speed, { crouch: !!(r.flags & 1), legs: !(r.flags & 2), dead: !!(r.flags & 4) || !r.alive, air: !!(r.flags & 32), seated: !!(r.flags & 64) });
       r.avatar.handToMouth(r.flags & 128 ? 1 : 0);

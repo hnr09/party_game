@@ -58,7 +58,7 @@ export const EVENTS = [
   { id: 'crates',      name: '상자 쟁탈',     mode: 'survive', duration: 75,
     desc: '가운데 상자를 E로 들어 내 기지에 내려놓아라. 남의 기지에서 훔쳐도 된다. 밀치면 상자를 떨어뜨린다. 끝났을 때 상자가 가장 적은 사람이 제거된다.' },
   { id: 'infection',   name: '감염 사무실',   mode: 'reach',   duration: 100,
-    desc: '서랍을 뒤져(E 누르고 있기) 초록 주사기를 찾아라. 찾는 순간 정전, 손전등만 남는다. 주사기를 든 사람과 감염자는 닿는 사람을 감염시킨다. 발견 후 60초를 버티면 생존.' },
+    desc: '사무실 서류함과 책상 서랍을 열어(E 누르고 있기) 백신 주사기를 찾아라. 찾는 순간 정전 — 숨바꼭질! 찾은 사람이 술래(손전등)가 되고, 잡힌 사람도 술래 편이 된다. 옷장·서류함 뒤에 숨어 60초를 버텨라.' },
   { id: 'gunsmith',    name: '조립 공장',     mode: 'survive', duration: 90, lastStanding: true,
     desc: '흩어진 부품을 내 조립 순서대로 하나씩 들어(E) 내 작업대에서 조립(E). 5개를 모으면 나팔총 완성 — 바라보는 쪽으로 산탄 사격. 재장전이 길다. 최후의 1인.' },
   { id: 'chisel',      name: '조각 시험',     mode: 'survive', duration: 80,
