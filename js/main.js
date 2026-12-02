@@ -142,6 +142,7 @@ function onMessage(m) {
     case 'roundEnd': endRound(m); break;
     case 'turnEnd': showTurnEnd(m); break;
     case 'emote': {
+      if (m.id === S.myId) break; // 내 것은 이미 재생함
       if (m.id !== S.myId && S.remotes.get(m.id) && !S.remotes.get(m.id).alive && S.phase === 'play') break;
       const av = m.id === S.myId ? S.localAvatar : S.remotes.get(m.id)?.avatar;
       av?.playEmote(m.e);
@@ -253,6 +254,8 @@ function doEmote(id) {
   if (numKeysBusy()) return;
   // 죽은 사람은 감정 표현을 못 한다 (시체가 움직이면 산 사람과 헷갈린다)
   if ((S.phase === 'play' || S.phase === 'intro') && !local.alive) return;
+  // 내 화면에는 바로 재생 (서버 응답을 기다리지 않음), 다른 사람에게는 서버로 알림
+  S.localAvatar?.playEmote(id);
   send({ t: 'emote', e: id });
 }
 const esc = (s) => String(s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));

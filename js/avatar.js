@@ -7,7 +7,7 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 let asset = null;
 export async function loadAvatarAssets() {
   if (asset) return asset;
-  const gltf = await new GLTFLoader().loadAsync(new URL('../models/mannequin.glb', import.meta.url).href);
+  const gltf = await new GLTFLoader().loadAsync(new URL('../models/mannequin.glb?v=2', import.meta.url).href) // ?v: 모션을 추가하면 올려서 옛 캐시를 피한다;
   const clips = Object.fromEntries(gltf.animations.map((c) => [c.name, c]));
   // 스케일 트랙은 제거 (절단 부위를 뼈 스케일로 숨기기 때문)
   for (const c of gltf.animations) c.tracks = c.tracks.filter((t) => !t.name.endsWith('.scale'));
