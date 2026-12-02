@@ -469,7 +469,9 @@ function frame(now = performance.now()) {
     // 시점 회전
     // 고정 시점 종목에서는 마우스로 돌리지 않는다
     rig.top = !S.spectate && S.ev.view === 'top' ? { dist: 14, pitch: -0.98, yaw: 0, fov: 55, ...(S.ev.topView || {}) } : null;
-    if (!rig.top && !(S.ev.camera && !S.spectate)) rig.look(input, dt);
+    // 접속 전 시작 화면에서는 배경 카메라를 고정 (Ctrl·WASD·방향키로 움직이지 않게)
+    rig.locked = S.phase === 'join';
+    if (!rig.locked && !rig.top && !(S.ev.camera && !S.spectate)) rig.look(input, dt);
     if (S.spectate) {
       if (input.hit('KeyF') || input.hit('Free')) rig.mode = rig.mode === 'free' ? 'third' : 'free';
       if (input.clicked.has(0) || input.hit('KeyN') || input.hit('Next')) S.followIdx++;

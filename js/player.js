@@ -266,7 +266,7 @@ export class CameraRig {
     if (Math.abs(this.cam.fov - fov) > 0.1) { this.cam.fov += (fov - this.cam.fov) * Math.min(1, dt * 14); this.cam.updateProjectionMatrix(); }
     const d = this.dir();
     if (this.mode === 'free') {
-      const sp = (input.sprint ? 22 : 9) * dt;
+      const sp = this.locked ? 0 : (input.sprint ? 22 : 9) * dt;
       const ax = input.axis();
       const right = new THREE.Vector3().crossVectors(d, UP).normalize();
       this.freePos.addScaledVector(d, sp * ax.y).addScaledVector(right, sp * ax.x);
