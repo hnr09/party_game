@@ -7,7 +7,13 @@ import * as SkeletonUtils from 'three/addons/utils/SkeletonUtils.js';
 let asset = null;
 export async function loadAvatarAssets() {
   if (asset) return asset;
-  const gltf = await new GLTFLoader().loadAsync(new URL('../models/mannequin.glb?v=2', import.meta.url).href) // ?v: 모션을 추가하면 올려서 옛 캐시를 피한다;
+  // ?v: 모션을 추가하면 올려서 옛 캐시를 피한다
+  const [gltf, extra] = await Promise.all([
+    new GLTFLoader().loadAsync(new URL('../models/mannequin.glb?v=2', import.meta.url).href),
+    // CMU 모션캡처에서 우리 뼈대로 옮긴 춤·감정 표현
+    fetch(new URL('../models/emotes.json?v=1', import.meta.url).href).then((r) => (r.ok ? r.json() : [])).catch(() => []),
+  ]);
+  for (const j of extra) gltf.animations.push(THREE.AnimationClip.parse(j));
   const clips = Object.fromEntries(gltf.animations.map((c) => [c.name, c]));
   // 스케일 트랙은 제거 (절단 부위를 뼈 스케일로 숨기기 때문)
   for (const c of gltf.animations) c.tracks = c.tracks.filter((t) => !t.name.endsWith('.scale'));
@@ -44,10 +50,21 @@ export const HATS = [
   { id: 'paperbag', name: '종이봉투' }, { id: 'halo', name: '전구 고리' },
 ];
 // 약 올리는 감정 표현: 상체 위주라 뛰면서도 계속된다 (같은 키를 다시 누르면 멈춤)
+// clip: 전신 동작(서 있을 때). 뛰는 중에는 그 클립의 상체만 덧씌운다. clip 없는 것은 코드로 만든 상체 동작
+// 춤·도발 모션 출처: CMU Graphics Lab Motion Capture Database (BVH 변환: B. Hahne)
 export const EMOTES = [
-  { id: 'dance', name: '춤', dur: 8 }, { id: 'beckon', name: '이리 와', dur: 4 }, { id: 'point', name: '비웃기', dur: 4 },
-  { id: 'clap', name: '박수', dur: 4 }, { id: 'shake', name: '엉덩이', dur: 4 }, { id: 'flex', name: '근육', dur: 4 },
+  { id: 'dance', name: '막춤', clip: 'Dance_Loop', loop: true, dur: 12 },
+  { id: 'chicken', name: '치킨댄스', clip: 'E_Chicken', loop: true, dur: 12 },
+  { id: 'salsa', name: '살사', clip: 'E_Salsa', loop: true, dur: 12 },
+  { id: 'lambada', name: '골반 흔들기', clip: 'E_Lambada', loop: true, dur: 12 },
+  { id: 'break', name: '브레이크', clip: 'E_Break', loop: false },
+  { id: 'laugh', name: '비웃기', clip: 'E_Laugh', loop: false },
+  { id: 'clap', name: '박수', dur: 4 },
+  { id: 'flex', name: '근육 자랑', clip: 'E_Flex', loop: false },
+  { id: 'beckon', name: '이리 와', dur: 4 },
+  { id: 'bow', name: '인사', clip: 'E_Bow', loop: false },
 ];
+const UPPER = /spine|neck|head|shoulder|arm|hand/i;
 function makeHat(id) {
   const g = new THREE.Group();
   const M = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.6, ...o });
@@ -102,6 +119,13 @@ export class Avatar {
     this.mixer = new THREE.AnimationMixer(model);
     this.actions = {};
     for (const [n, clip] of Object.entries(asset.clips)) this.actions[n] = this.mixer.clipAction(clip);
+    for (const e of EMOTES) {
+      const c = asset.clips[e.clip]; if (!c) continue;
+      if (!asset.clips[e.clip + '_U']) asset.clips[e.clip + '_U'] = new THREE.AnimationClip(e.clip + '_U', c.duration, c.tracks.filter((t) => UPPER.test(t.name) && !/hips/i.test(t.name)));
+      this.actions[e.clip + '_U'] = this.mixer.clipAction(asset.clips[e.clip + '_U']);
+      const a = this.actions[e.clip];
+      if (!e.loop) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; }
+    }
     const d = this.actions.Death01; d.setLoop(THREE.LoopOnce, 1); d.clampWhenFinished = true;
     for (const n of ['Jump_Start', 'Jump_Land']) { const a = this.actions[n]; if (a) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } }
     this.ready = true;
@@ -121,7 +145,7 @@ export class Avatar {
 
   // 새 라운드: 몸을 원상복구
   revive() {
-    this.dead = false; this.deathKind = null; this.severed.clear(); this.wasAir = false; this.landT = 0; this.emote = null;
+    this.dead = false; this.deathKind = null; this.severed.clear(); this.wasAir = false; this.landT = 0; this.stopEmote?.();
     this.group.scale.set(1, 1, 1);
     if (!this.ready) return;
     this.cloth.color.copy(this.color).multiplyScalar(0.55).lerp(new THREE.Color(0x3a332a), 0.35);
@@ -156,14 +180,35 @@ export class Avatar {
   // 감정 표현: 움직이면 끊긴다
   playEmote(id) {
     const e = EMOTES.find((x) => x.id === id); if (!e || !this.ready || this.dead) return;
-    if (this.emote?.id === id) { this.emote = null; return; } // 같은 것을 다시 누르면 멈춤
-    this.emote = e; this.emoteT = 0;
+    if (this.emote?.id === id) { this.stopEmote(); return; } // 같은 것을 다시 누르면 멈춤
+    this.stopEmote();
+    this.emote = { ...e, dur: e.dur || (asset.clips[e.clip]?.duration ?? 4) }; this.emoteT = 0;
+    if (e.clip && this.actions[e.clip]) { this.cur = null; } // 처음부터 재생
+  }
+  stopEmote() {
+    if (this.upperAct) { this.upperAct.fadeOut(0.25); this.upperAct = null; }
+    this.emote = null;
+  }
+  // 클립 감정 표현: 서 있으면 전신, 움직이면 상체만 덧씌우기
+  emoteClip(dt, moving) {
+    const e = this.emote; const full = this.actions[e.clip]; const up = this.actions[e.clip + '_U'];
+    if (!moving) {
+      if (this.upperAct) { this.upperAct.fadeOut(0.2); this.upperAct = null; }
+      this.play(e.clip, 0.3);
+      return true; // 전신 재생 중 → 다른 동작 고르지 않음
+    }
+    if (!this.upperAct && up) {
+      up.reset(); up.time = full ? full.time % up.getClip().duration : 0;
+      up.setEffectiveWeight(6); up.fadeIn(0.25); up.play(); this.upperAct = up;
+    }
+    return false;
   }
 
   // 감정 표현 상체 동작 (현재 동작 위에 덧씌움)
   applyEmote(dt, moving) {
     const e = this.emote; const t = (this.emoteT += dt);
-    if (t > e.dur) { this.emote = null; return; }
+    if (t > e.dur) { this.stopEmote(); return; }
+    if (e.clip) return; // 클립 감정 표현은 animate에서 처리
     const w = Math.min(1, t / 0.2, (e.dur - t) / 0.3);
     const b = (n) => this.bones[n] || this.bones[THREE.PropertyBinding.sanitizeNodeName(n)];
     this.group.updateMatrixWorld(true);
@@ -173,39 +218,16 @@ export class Avatar {
     const arm = (side, upper, fore) => { this.aimBone(b(`DEF-upper_arm.${side}`), b(`DEF-forearm.${side}`), upper, w); this.aimBone(b(`DEF-forearm.${side}`), b(`DEF-hand.${side}`), fore, w); };
     const s = Math.sin(t * 9), s2 = Math.sin(t * 18);
     switch (e.id) {
-      case 'dance': // 서 있으면 전신 춤(클립), 뛰면 두 팔 들고 흔들기
-        if (moving) { arm('L', V(up, 1, right, -0.35 + s * 0.2), V(up, 1, right, -0.2 + s * 0.5)); arm('R', V(up, 1, right, 0.35 + s * 0.2), V(up, 1, right, 0.2 + s * 0.5)); }
-        break;
       case 'beckon': // 오른손 까딱까딱 "이리 와"
         arm('R', V(fwd, 0.5, right, 0.75, up, 0.15), V(fwd, 0.7 - (s * 0.5 + 0.5) * 0.9, right, 0.4, up, (s * 0.5 + 0.5) * 1.3));
         this.rotateBoneWorld(b('DEF-head'), right, -0.15 * w);
         break;
-      case 'point': // 손가락질하며 배 잡고 깔깔
-        arm('R', V(fwd, 1, right, 0.55, up, 0.3), V(fwd, 1, right, 0.45, up, 0.35));
-        arm('L', V(fwd, 0.3, up, -1, right, 0.2), V(right, 0.9, fwd, 0.4));
-        this.rotateBoneWorld(b('DEF-spine.003'), right, (0.12 + s2 * 0.06) * w);
-        this.rotateBoneWorld(b('DEF-head'), right, (0.3 + s2 * 0.08) * w);
-        break;
-      case 'clap': { // 박수
-        const k = Math.abs(Math.sin(t * 7));
-        arm('L', V(fwd, 0.8, up, -0.2, right, 0.1), V(fwd, 0.7, right, 0.25 + k * 0.6));
-        arm('R', V(fwd, 0.8, up, -0.2, right, -0.1), V(fwd, 0.7, right, -0.25 - k * 0.6));
+      case 'clap': { // 박수: 팔꿈치는 몸 옆 앞으로, 아래팔을 안쪽으로 모아 가슴 앞에서 손바닥이 맞닿는다
+        const k = Math.abs(Math.sin(t * 7)); // 1 = 맞닿음
+        const inward = 0.35 + k * 0.75;
+        arm('L', V(fwd, 0.55, up, -0.75, right, 0.12), V(fwd, 0.75, right, inward, up, 0.35));
+        arm('R', V(fwd, 0.55, up, -0.75, right, -0.12), V(fwd, 0.75, right, -inward, up, 0.35));
         if (k > 0.97 && !this.clapped) { this.clapped = true; this.onClap?.(); } else if (k < 0.5) this.clapped = false;
-        break;
-      }
-      case 'shake': // 엉덩이를 내밀고 흔들며 돌아보기
-        this.rotateBoneWorld(b('DEF-hips'), up, s * 0.55 * w);
-        this.rotateBoneWorld(b('DEF-hips'), fwd, Math.sin(t * 18) * 0.12 * w);
-        this.rotateBoneWorld(b('DEF-spine.001'), right, -0.6 * w);
-        this.rotateBoneWorld(b('DEF-head'), up, 0.9 * w);
-        arm('L', V(up, -1, right, -0.3, fwd, -0.3), V(up, -0.5, fwd, -0.8));
-        arm('R', V(up, -1, right, 0.3, fwd, -0.3), V(up, -0.5, fwd, -0.8));
-        break;
-      case 'flex': { // 이두근 자랑
-        const p = 0.15 * Math.sin(t * 6);
-        arm('L', V(right, -1, up, 0.15 + p), V(up, 1, right, 0.1));
-        arm('R', V(right, 1, up, 0.15 + p), V(up, 1, right, -0.1));
-        this.rotateBoneWorld(b('DEF-spine.003'), right, -0.08 * w);
         break;
       }
     }
@@ -359,9 +381,9 @@ export class Avatar {
     if (!legs) { this.severed.add('legL'); this.severed.add('legR'); }
     if (!this.dead) {
       this.tag.visible = !this.isLocal;
-      if (this.emote && (seated || !legs)) this.emote = null;
-      // 춤은 서 있을 때 전신 동작
-      if (this.emote?.id === 'dance' && speed < 0.6 && !air && !crouch) this.play('Dance_Loop', 0.25);
+      if (this.emote && (seated || !legs)) this.stopEmote();
+      // 클립 감정 표현: 서 있으면 전신, 움직이면 상체만 덧씌움
+      if (this.emote?.clip && this.emoteClip(dt, speed >= 0.6 || air || crouch)) { /* 전신 감정 표현 */ }
       else if (this.gestureT > 0) { this.gestureT -= dt; this.wasAir = air; }
       else if (seated && legs) { this.play('Sitting_Idle_Loop', 0.3); this.model.position.y = 0; }
       else if (!legs) { this.play('Swim_Fwd_Loop', 0.25, Math.max(0.4, speed / 1.6)); this.model.position.y = -0.55; }

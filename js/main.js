@@ -248,8 +248,8 @@ function renderPickers() {
   const ICO = { none: '🚫', tophat: '🎩', hardhat: '⛑', cone: '🚧', bucket: '🪣', gasmask: '😷', crown: '👑', antenna: '📡', paperbag: '🛍', halo: '😇' };
   $('#hatPick').innerHTML = HATS.map((h) => `<button data-h="${h.id}" class="${(me.hat || 'none') === h.id ? 'sel' : ''}"><i>${ICO[h.id]}</i>${h.name}</button>`).join('');
 }
-const EMO_ICO = { dance: '💃', beckon: '🫴', point: '🤣', clap: '👏', shake: '🍑', flex: '💪' };
-$('#emotePick').innerHTML = EMOTES.map((e, i) => `<button data-e="${e.id}"><i>${EMO_ICO[e.id]}</i>${i + 1} ${e.name}</button>`).join('');
+const EMO_ICO = { dance: '💃', chicken: '🐔', salsa: '🕺', lambada: '🍑', break: '🤸', laugh: '🤣', clap: '👏', flex: '💪', beckon: '🫴', bow: '🙇' };
+$('#emotePick').innerHTML = EMOTES.map((e, i) => `<button data-e="${e.id}"><i>${EMO_ICO[e.id]}</i><span>${(i + 1) % 10}</span> ${e.name}</button>`).join('');
 $('#colorPick').addEventListener('click', (e) => { const b = e.target.closest('button[data-c]'); if (!b || b.classList.contains('taken')) return; LOOK.color = b.dataset.c; saveLook(); sendLook(); applyLookNow(); });
 $('#hatPick').addEventListener('click', (e) => { const b = e.target.closest('button[data-h]'); if (!b) return; LOOK.hat = b.dataset.h; saveLook(); sendLook(); applyLookNow(); });
 $('#emotePick').addEventListener('click', (e) => { const b = e.target.closest('button[data-e]'); if (b) doEmote(b.dataset.e); });
@@ -624,7 +624,7 @@ function frame(now = performance.now()) {
   $('#stamina .track > div').style.width = `${local.stamina * 100}%`;
   $('#stamina').classList.toggle('low', local.stamina < 0.25);
   $('#stamina').classList.toggle('hidden', local.frozen && local.stamina > 0.99);
-  for (let i = 0; i < EMOTES.length; i++) if (input.hit(`Digit${i + 1}`)) doEmote(EMOTES[i].id);
+  for (let i = 0; i < EMOTES.length; i++) if (input.hit(`Digit${(i + 1) % 10}`)) doEmote(EMOTES[i].id);
   if (input.hit('Tab') && S.phase !== 'join') $('#lobby').classList.toggle('hidden');
   fx.update(dt);
   gore.update(dt);

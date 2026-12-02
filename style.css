@@ -283,7 +283,8 @@ details:not([open]) > summary.sec-title::after { transform: rotate(-90deg); }
   background: rgba(255,255,255,0.05); border: 1px solid var(--edge); box-shadow: none; font-size: 10.5px; font-weight: 500; color: var(--ink2); }
 .hats button i, .emotes button i { font-style: normal; font-size: 20px; line-height: 1.1; }
 .hats button.sel { background: rgba(224,74,47,0.22); border-color: var(--blood2); color: #fff; }
-.emotes { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.emotes { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.emotes button span { font-family: var(--mono); color: var(--amber); font-weight: 900; }
 .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; } .grid2 label { margin-top: 4px; }
 #startBtn.big { padding: 14px; font-size: 17px; letter-spacing: 5px; }
 .wait { text-align: center; color: var(--amber); font-weight: 700; animation: flick 4s infinite; }
