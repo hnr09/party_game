@@ -133,13 +133,19 @@ export class Avatar {
     this.setHat(this.hatId);
   }
 
-  play(name, fade = 0.2, timeScale = 1) {
+  // restart: 같은 동작이어도 처음부터 (감정 표현·몸짓 바꿀 때)
+  play(name, fade = 0.2, timeScale = 1, restart = false) {
     if (!this.ready || !this.actions[name]) return;
     const a = this.actions[name];
-    if (this.cur === a) { a.timeScale += (timeScale - a.timeScale) * 0.15; return; }
+    if (this.cur === a && !this.restartNext && !restart) { a.timeScale += (timeScale - a.timeScale) * 0.15; return; }
+    const quick = this.restartNext || restart;
+    this.restartNext = false;
+    const prev = this.cur;
     a.timeScale = timeScale;
     a.reset().play();
-    if (this.cur) a.crossFadeFrom(this.cur, Math.max(fade, 0.12) * 1.5, true);
+    // 다른 동작을 끄지 않고 잃어버리면 둘이 섞여 버린다 → 이전 동작에서 반드시 넘겨받는다
+    if (prev && prev !== a) a.crossFadeFrom(prev, quick ? 0.12 : Math.max(fade, 0.12) * 1.5, true);
+    for (const x of Object.values(this.actions)) if (x !== a && x !== prev && x !== this.upperAct && x.isRunning() && x.getEffectiveWeight() > 0 && !x._fading) { x.fadeOut(0.15); x._fading = true; setTimeout(() => { x._fading = false; }, 200); }
     this.cur = a;
   }
 
@@ -181,12 +187,14 @@ export class Avatar {
   playEmote(id) {
     const e = EMOTES.find((x) => x.id === id); if (!e || !this.ready || this.dead) return;
     if (this.emote?.id === id) { this.stopEmote(); return; } // 같은 것을 다시 누르면 멈춤
+    const wasClip = !!this.emote?.clip;
     this.stopEmote();
     this.emote = { ...e, dur: e.dur || (asset.clips[e.clip]?.duration ?? 4) }; this.emoteT = 0;
-    if (e.clip && this.actions[e.clip]) { this.cur = null; } // 처음부터 재생
+    if (wasClip && !e.clip) this.restartNext = true;
+    this.restartNext = true; // 다음 play에서 바로(짧게) 전환
   }
   stopEmote() {
-    if (this.upperAct) { this.upperAct.fadeOut(0.25); this.upperAct = null; }
+    if (this.upperAct) { this.upperAct.fadeOut(0.1); this.upperAct = null; }
     this.emote = null;
   }
   // 클립 감정 표현: 서 있으면 전신, 움직이면 상체만 덧씌우기
@@ -198,8 +206,9 @@ export class Avatar {
       return true; // 전신 재생 중 → 다른 동작 고르지 않음
     }
     if (!this.upperAct && up) {
+      this.restartNext = true; // 전신 감정 표현 → 걷기/뛰기로 바로 전환
       up.reset(); up.time = full ? full.time % up.getClip().duration : 0;
-      up.setEffectiveWeight(6); up.fadeIn(0.25); up.play(); this.upperAct = up;
+      up.setEffectiveWeight(6); up.fadeIn(0.12); up.play(); this.upperAct = up;
     }
     return false;
   }
@@ -350,7 +359,7 @@ export class Avatar {
   gesture(name, dur = 0.4, timeScale = 1.6) {
     if (!this.ready || this.dead || !this.actions[name]) return;
     this.gestureName = name; this.gestureT = dur;
-    this.cur = null; // 같은 동작이어도 처음부터
+    this.restartNext = true; // 같은 동작이어도 처음부터
     this.play(name, 0.05, timeScale);
   }
 
