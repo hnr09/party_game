@@ -242,9 +242,14 @@ $('#emotePick').innerHTML = EMOTES.map((e, i) => `<button data-e="${e.id}"><i>${
 $('#colorPick').addEventListener('click', (e) => { const b = e.target.closest('button[data-c]'); if (!b || b.classList.contains('taken')) return; LOOK.color = b.dataset.c; saveLook(); sendLook(); });
 $('#hatPick').addEventListener('click', (e) => { const b = e.target.closest('button[data-h]'); if (!b) return; LOOK.hat = b.dataset.h; saveLook(); sendLook(); });
 $('#emotePick').addEventListener('click', (e) => { const b = e.target.closest('button[data-e]'); if (b) doEmote(b.dataset.e); });
+// 숫자키를 조작으로 쓰는 때(통제자, 조각 시험 진행 중)만 감정 표현을 막는다
+function numKeysBusy() {
+  if (S.phase !== 'play' && S.phase !== 'intro') return false;
+  if (S.spectate || !local.alive || local.finished) return false;
+  return S.ctx?.role === 'warden' || !!S.ev?.useNums;
+}
 function doEmote(id) {
-  const canEmote = S.phase === 'lobby' || S.phase === 'result' || S.spectate || !local.alive || local.finished;
-  if (!canEmote) return;
+  if (numKeysBusy()) return;
   send({ t: 'emote', e: id });
 }
 const esc = (s) => String(s).replace(/[<>&"]/g, (c) => ({ '<': '&lt;', '>': '&gt;', '&': '&amp;', '"': '&quot;' }[c]));
@@ -604,7 +609,7 @@ function frame(now = performance.now()) {
   $('#stamina .track > div').style.width = `${local.stamina * 100}%`;
   $('#stamina').classList.toggle('low', local.stamina < 0.25);
   $('#stamina').classList.toggle('hidden', local.frozen && local.stamina > 0.99);
-  for (let i = 0; i < EMOTES.length; i++) if (input.hit(`Digit${i + 1}`) && (S.phase === 'lobby' || S.phase === 'result' || S.spectate)) doEmote(EMOTES[i].id);
+  for (let i = 0; i < EMOTES.length; i++) if (input.hit(`Digit${i + 1}`)) doEmote(EMOTES[i].id);
   if (input.hit('Tab') && S.phase !== 'join') $('#lobby').classList.toggle('hidden');
   fx.update(dt);
   gore.update(dt);
