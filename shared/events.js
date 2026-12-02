@@ -47,6 +47,12 @@ export const EVENTS = [
     desc: '감독관이 등을 돌리면 행동 버튼(E·Space·클릭)을 연타해 콩을 집어 먹어라. 보고 있을 때 손을 움직이면 사살. 흘깃 보는 척 속임수도 있다. 그릇을 다 비우면 생존.' },
   { id: 'smoke',       name: '담배 한 대',    mode: 'reach',   duration: 40,
     desc: '행동 버튼을 누르고 있으면 빨아들인다. 너무 오래 빨면 기침해서 시간을 버린다. 적당히 끊어 가며 시간 안에 한 개비를 다 피워라.' },
+  { id: 'train',       name: '열차 터널',     mode: 'survive', duration: 70,
+    desc: '열차가 오기 전에 초록불 홈에 숨어라. 한 칸에 한 명만 산다. 붉은 홈은 낙석. 열차가 지나가면 홈의 압착기가 작동하니 바로 나와라. 초록 홈은 매번 하나씩 줄어든다.' },
+  { id: 'spider',      name: '등골 거미',     mode: 'survive', duration: 75,
+    desc: '기계 거미가 가장 가까운 사람의 등에 붙는다. 째깍임이 끝나면 허리가 꺾인다. 붙었다면 다른 사람을 밀쳐(F·좌클릭) 넘겨라. 거미는 점점 빨라진다.' },
+  { id: 'sorting',     name: '분류 작업',     mode: 'survive', duration: 75, lastStanding: true,
+    desc: '작업대의 물건이 기계 장치면 ◀(A·←) 재활용, 예술품이면 ▶(D·→) 소각. 맞으면 +1, 틀리면 -1. 일정 시간마다 최하위가 압착된다.' },
   { id: 'electric',    name: '누전 수조',     mode: 'survive', duration: 65,
     desc: '물이 깜빡이면 곧 전류가 흐른다. 떠다니는 절연판 위로 올라가라.' },
 ];

@@ -21,8 +21,11 @@ import electric from './electric.js';
 import stairs from './stairs.js';
 import meal from './meal.js';
 import smoke from './smoke.js';
+import train from './train.js';
+import spider from './spider.js';
+import sorting from './sorting.js';
 
 export const MODULES = {
   minefield, sniper, debris, wrongway, footing, tunnel, rebound, press, filter, spine,
-  gas, warden, redlight, assembly, memory, searchlight, collapse, sweeper, incinerator, electric, stairs, meal, smoke,
+  gas, warden, redlight, assembly, memory, searchlight, collapse, sweeper, incinerator, electric, stairs, meal, smoke, train, spider, sorting,
 };

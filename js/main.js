@@ -106,6 +106,7 @@ function onMessage(m) {
 
 // 밀치기 수신: 민 사람은 밀기 동작, 맞은 사람은 날아간다
 function onPush(m) {
+  S.ev?.onPush?.(S.ctx, m);
   const pusher = m.id === S.myId ? S.localAvatar : S.remotes.get(m.id)?.avatar;
   pusher?.shove();
   const pPos = m.id === S.myId ? local.pos : S.remotes.get(m.id)?.pos;
@@ -188,6 +189,12 @@ function makeCtx(m, module) {
     vol: (p) => vol(world.camera.position.distanceTo(p)),
     avatars: () => [{ id: S.myId, avatar: S.localAvatar, isLocal: true }, ...[...S.remotes.values()].map((r) => ({ id: r.id, avatar: r.avatar, isLocal: false }))].filter((x) => x.avatar),
     makeAvatar: (color, name) => new Avatar(color, name),
+    // 살아 있는 모든 참가자의 위치 (나 포함, 특수역할 제외)
+    livePlayers: () => {
+      const out = ctx.aliveRemotes().map((r) => ({ id: r.id, pos: r.pos }));
+      if (local.alive && !local.finished && !ctx.role) out.push({ id: S.myId, pos: local.pos });
+      return out;
+    },
     aliveRemotes: () => [...S.remotes.values()].filter((r) => r.alive && !(r.flags & 8) && !(r.flags & 16)),
   };
   return ctx;

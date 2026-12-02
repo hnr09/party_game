@@ -95,7 +95,7 @@ export class World {
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = 1.7;
+    this.renderer.toneMappingExposure = 2.1;
     container.appendChild(this.renderer.domElement);
 
     this.scene = new THREE.Scene();
@@ -121,17 +121,24 @@ export class World {
   }
 
   atmosphere({ fog = 0x070707, density = 0.045, ambient = 0x2b2622, ambientI = 0.6, hemi = 0x3a3530 } = {}) {
-    ambientI *= 3.6; density *= 0.75;
+    ambientI *= 6; density *= 0.45;
+    // 안개 색도 너무 검지 않게 살짝 들어 올린다 (눈 피로 감소)
+    fog = new THREE.Color(fog).lerp(new THREE.Color(0x2a2724), 0.45).getHex();
     this.scene.background = new THREE.Color(fog);
     this.scene.fog = new THREE.FogExp2(fog, density);
-    this.root.add(new THREE.AmbientLight(ambient, ambientI));
-    const h = new THREE.HemisphereLight(hemi, 0x0a0806, 1.1);
+    // 바탕빛: 종목별 색은 살리되 너무 어둡지 않게 밝은 쪽으로 당긴다
+    const amb = new THREE.Color(ambient).lerp(new THREE.Color(0x8f877a), 0.45);
+    this.root.add(new THREE.AmbientLight(amb, ambientI * 0.5));
+    const h = new THREE.HemisphereLight(new THREE.Color(hemi).lerp(new THREE.Color(0xb8b0a0), 0.5), 0x2a241e, 1.6);
     this.root.add(h);
+    // 위에서 은은하게 비추는 보조광 (그림자 없음) — 장면 전체 윤곽이 보이도록
+    const fill = new THREE.DirectionalLight(0xfff0dc, 1.1);
+    fill.position.set(6, 14, -5); this.root.add(fill, fill.target);
   }
 
   // 깜빡이는 점광원
   lamp(x, y, z, color = 0xffb46b, intensity = 30, dist = 22, { flicker = 0.25, shadow = false, bulb = true } = {}) {
-    intensity *= 2.5;
+    intensity *= 3.5;
     const l = new THREE.PointLight(color, intensity, dist * 1.3, 1.4);
     l.position.set(x, y, z);
     if (shadow) { l.castShadow = true; l.shadow.mapSize.set(512, 512); l.shadow.bias = -0.002; }
