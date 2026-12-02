@@ -11,7 +11,7 @@ export default {
     world.atmosphere({ fog: 0x070806, density: 0.03, ambient: 0x283024 });
     room(ctx, { w: 28, d: 28, h: 16, floor: 'concrete', wall: 'concrete', ceiling: true });
     // 나선형 계단 탑 4개. 가장 높은 탑만 끝까지 버틴다.
-    const heights = [7, 9, 10, 12].sort(() => rng() - 0.5);
+    const heights = [7, 9, 10, 11.4].sort(() => rng() - 0.5);
     const spots = [[-7.5, -7.5], [7.5, -7.5], [-7.5, 7.5], [7.5, 7.5]];
     const ring = [[-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1], [-1, 0]];
     const C = 1.6;

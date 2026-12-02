@@ -46,6 +46,7 @@ export class Avatar {
     this.tag = nameSprite(name, color); this.tag.position.y = 2.15; this.group.add(this.tag);
     this.severed = new Set();
     this.cur = null; this.dead = false; this.deathKind = null;
+    this.wasAir = false; this.airT = 0; this.landT = 0;
     if (asset) this.init(); else loadAvatarAssets().then(() => this.init());
   }
 
@@ -71,6 +72,7 @@ export class Avatar {
     this.actions = {};
     for (const [n, clip] of Object.entries(asset.clips)) this.actions[n] = this.mixer.clipAction(clip);
     const d = this.actions.Death01; d.setLoop(THREE.LoopOnce, 1); d.clampWhenFinished = true;
+    for (const n of ['Jump_Start', 'Jump_Land']) { const a = this.actions[n]; if (a) { a.setLoop(THREE.LoopOnce, 1); a.clampWhenFinished = true; } }
     this.ready = true;
     this.play('Idle_Loop', 0);
   }
@@ -87,7 +89,7 @@ export class Avatar {
 
   // 새 라운드: 몸을 원상복구
   revive() {
-    this.dead = false; this.deathKind = null; this.severed.clear();
+    this.dead = false; this.deathKind = null; this.severed.clear(); this.wasAir = false; this.landT = 0;
     this.group.scale.set(1, 1, 1);
     if (!this.ready) return;
     this.cloth.color.copy(this.color).multiplyScalar(0.55).lerp(new THREE.Color(0x3a332a), 0.35);
@@ -127,7 +129,14 @@ export class Avatar {
       if (!legs) { this.play('Swim_Fwd_Loop', 0.25, Math.max(0.4, speed / 1.6)); this.model.position.y = -0.55; }
       else {
         this.model.position.y = 0;
-        if (air) this.play('Jump_Loop', 0.15);
+        // 점프: 도약 → 공중 루프 → 짧은 착지 (이동 중이면 착지 동작은 생략하고 바로 달리기)
+        if (air && !this.wasAir) { this.airT = 0; this.play('Jump_Start', 0.08, 1.8); }
+        if (!air && this.wasAir && speed < 2.5) { this.landT = 0.22; this.play('Jump_Land', 0.06, 1.6); }
+        this.wasAir = air;
+        if (air) this.airT += dt;
+        if (this.landT > 0) this.landT -= dt;
+        if (air) { if (this.airT > 0.22) this.play('Jump_Loop', 0.15); }
+        else if (this.landT > 0) { /* 착지 동작 유지 */ }
         else if (crouch) this.play(speed > 0.3 ? 'Crouch_Fwd_Loop' : 'Crouch_Idle_Loop', 0.2, Math.max(0.6, speed / 2.4));
         else if (speed < 0.35) this.play('Idle_Loop', 0.25);
         else if (speed < 3.2) this.play('Walk_Loop', 0.2, speed / 1.8);

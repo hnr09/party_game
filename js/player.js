@@ -5,7 +5,7 @@ const UP = new THREE.Vector3(0, 1, 0);
 
 export const PLAYER = {
   radius: 0.3, height: 1.75, crouchHeight: 1.05, crawlHeight: 0.55,
-  walk: 5, sprint: 7.6, crouchSpeed: 2.4, crawlSpeed: 1.6, jump: 7.6, gravity: 22,
+  walk: 5, sprint: 7.6, crouchSpeed: 2.4, crawlSpeed: 1.6, jump: 8, gravity: 24, fallGravity: 38,
 };
 
 // 입력: 키보드만으로 모두 가능(마우스 선택), 모바일 터치는 touch.js가 virt/joy를 채운다
@@ -76,6 +76,7 @@ export class LocalPlayer {
     this.vel.set(0, 0, 0); this.onGround = false; this.crouch = false; this.legs = true;
     this.alive = true; this.finished = false; this.stamina = 1; this.ground = null; this.frozen = false;
     this.speedMul = 1; this.moving = 0; this.lastJump = 0; this.special = false;
+    this.sinceGround = 0; this.jumpBuffer = 0; this.air = false; this.jumpedAt = -1;
   }
   get height() { return !this.legs ? PLAYER.crawlHeight : this.crouch ? PLAYER.crouchHeight : PLAYER.height; }
   get head() { return new THREE.Vector3(this.pos.x, this.pos.y + this.height - 0.12, this.pos.z); }
@@ -119,17 +120,22 @@ export class LocalPlayer {
     this.stamina = THREE.MathUtils.clamp(this.stamina + (sprinting ? -0.28 : 0.16) * dt, 0, 1);
     let speed = !this.legs ? PLAYER.crawlSpeed : this.crouch ? PLAYER.crouchSpeed : sprinting ? PLAYER.sprint : PLAYER.walk;
     speed *= this.speedMul;
-    const accel = this.onGround ? 14 : 4;
+    const accel = this.onGround ? 14 : 7;
     const target = wish.multiplyScalar(speed);
     this.vel.x += (target.x - this.vel.x) * Math.min(1, accel * dt);
     this.vel.z += (target.z - this.vel.z) * Math.min(1, accel * dt);
     this.moving = len > 0.05 ? Math.hypot(this.vel.x, this.vel.z) : Math.hypot(this.vel.x, this.vel.z) * 0.5;
     if (len > 0.05) this.yaw = Math.atan2(this.vel.x, this.vel.z);
 
-    if (!this.frozen && input.jump && this.onGround && this.legs && !this.crouch) {
-      this.vel.y = PLAYER.jump; this.onGround = false;
+    // 점프: 입력 버퍼(착지 직전에 눌러도 됨) + 코요테 타임(발판 끝에서 살짝 늦게 눌러도 됨)
+    if (input.hit('Space')) this.jumpBuffer = 0.14; else this.jumpBuffer -= dt;
+    const canJump = (this.onGround || this.sinceGround < 0.1) && this.vel.y <= 0.5 && this.legs && !this.crouch && !this.frozen;
+    if (this.jumpBuffer > 0 && canJump) {
+      this.vel.y = PLAYER.jump; this.onGround = false; this.jumpBuffer = 0; this.sinceGround = 1; this.jumpedAt = performance.now();
     }
-    this.vel.y -= PLAYER.gravity * dt;
+    // 올라갈 때보다 떨어질 때 중력을 세게 → 붕 뜨지 않는 묵직한 점프. 버튼을 일찍 떼면 낮게 뛴다
+    const g = this.vel.y > 0 ? (input.jump ? PLAYER.gravity : PLAYER.fallGravity) : PLAYER.fallGravity;
+    this.vel.y -= g * dt;
     if (this.vel.y < -40) this.vel.y = -40;
 
     const steps = Math.ceil(Math.max(Math.abs(this.vel.x), Math.abs(this.vel.y), Math.abs(this.vel.z)) * dt / 0.12) || 1;
@@ -141,6 +147,9 @@ export class LocalPlayer {
       this.moveAxis('y', this.vel.y * sdt, world);
     }
     if (this.onGround && this.ground?.onStep) this.ground.onStep(this);
+    // 공중 상태: 계단/턱에서 깜빡이지 않도록 잠깐 떠 있는 건 무시
+    this.sinceGround = this.onGround ? 0 : this.sinceGround + dt;
+    this.air = this.sinceGround > 0.12;
   }
 
   moveAxis(axis, amt, world) {

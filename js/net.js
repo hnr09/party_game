@@ -14,20 +14,41 @@ const PEER_OPTS = qs.get('peerhost')
 
 async function detectMode() {
   if (qs.get('p2p')) return 'p2p';
-  if (qs.get('server') || SERVER_URL) return 'remote';
-  if (location.hostname.endsWith('github.io')) return 'p2p';
-  try {
-    const r = await fetch('net-mode', { cache: 'no-store' });
-    if (r.ok && (await r.text()).trim() === 'ws') return 'ws';
-  } catch { /* 서버 없음 */ }
-  return 'p2p';
+  if (qs.get('server')) return 'remote';
+  // 이 페이지를 준 곳이 우리 Node 서버면 그대로 사용
+  if (!location.hostname.endsWith('github.io')) {
+    try {
+      const r = await fetch('net-mode', { cache: 'no-store' });
+      if (r.ok && (await r.text()).trim() === 'ws') return 'ws';
+    } catch { /* 서버 없음 */ }
+  }
+  return SERVER_URL ? 'remote' : 'p2p';
+}
+
+// 무료 서버(Render 등)는 잠들어 있다가 첫 요청에 깨어난다 → HTTP로 먼저 깨운다
+async function wake(wsUrl, onStatus) {
+  const httpUrl = wsUrl.replace(/^ws/, 'http').replace(/\/$/, '') + '/net-mode';
+  const t0 = Date.now();
+  while (Date.now() - t0 < 75000) {
+    onStatus(`서버 깨우는 중… ${Math.round((Date.now() - t0) / 1000)}초`);
+    try {
+      const ctl = new AbortController(); const tm = setTimeout(() => ctl.abort(), 20000);
+      const r = await fetch(httpUrl, { cache: 'no-store', signal: ctl.signal }); clearTimeout(tm);
+      if (r.ok) return true;
+    } catch { /* 아직 자는 중 */ }
+    await new Promise((res) => setTimeout(res, 2000));
+  }
+  return false;
 }
 
 export async function openConnection({ name, room, onMessage, onClose, onStatus = () => {} }) {
   const mode = await detectMode();
   if (mode === 'remote') {
-    onStatus('서버 연결 중… (무료 서버는 깨어나는 데 30초쯤 걸릴 수 있음)');
-    return openWs({ name, room, onMessage, onClose, url: qs.get('server') || SERVER_URL });
+    const url = qs.get('server') || SERVER_URL;
+    if (await wake(url, onStatus)) {
+      try { return await openWs({ name, room, onMessage, onClose, url }); } catch { /* 아래 P2P로 */ }
+    }
+    onStatus('서버에 연결하지 못해 P2P로 접속합니다…');
   }
   return mode === 'ws' ? openWs({ name, room, onMessage, onClose }) : openP2P({ name, room, onMessage, onClose, onStatus });
 }

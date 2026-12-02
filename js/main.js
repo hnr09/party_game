@@ -312,6 +312,14 @@ function frame() {
       if (list.length) { const r = list[S.followIdx % list.length]; focus = r.pos.clone().add(new THREE.Vector3(0, 1.1, 0)); }
       else focus = local.head;
     }
+    // 3인칭 카메라는 높이를 부드럽게 따라가서 점프할 때 화면이 튀지 않게 한다
+    if (!rig.forceFirst) {
+      if (!S.camFocus || S.camFocus.distanceTo(focus) > 6) S.camFocus = focus.clone();
+      S.camFocus.x += (focus.x - S.camFocus.x) * Math.min(1, dt * 18);
+      S.camFocus.z += (focus.z - S.camFocus.z) * Math.min(1, dt * 18);
+      S.camFocus.y += (focus.y - S.camFocus.y) * Math.min(1, dt * (local.air ? 3 : 10));
+      focus = S.camFocus.clone();
+    }
     rig.update(dt, input, focus, world);
     $('#crosshair').classList.toggle('hidden', !rig.isFirst || S.spectate);
     if (S.spectate) rig.forceFirst = false;
@@ -324,7 +332,7 @@ function frame() {
       a.group.position.copy(local.pos); a.group.rotation.y = local.yaw;
       a.group.visible = !local.hidden && (!rig.isFirst || !local.alive || S.spectate);
       if (!local.legs && !S.legsGone) { S.legsGone = true; gore.legs(a); }
-      a.animate(dt, local.moving, { crouch: local.crouch, legs: local.legs, dead: !local.alive, air: !local.onGround && local.alive && Math.abs(local.vel.y) > 1 });
+      a.animate(dt, local.moving, { crouch: local.crouch, legs: local.legs, dead: !local.alive, air: local.air && local.alive });
     }
     // 원격 아바타 보간
     for (const r of S.remotes.values()) {
@@ -341,7 +349,7 @@ function frame() {
     S.sendTimer -= dt;
     if (S.sendTimer <= 0 && S.myId) {
       S.sendTimer = 1 / 15;
-      const flags = (local.crouch ? 1 : 0) | (local.legs ? 0 : 2) | (local.alive ? 0 : 4) | (local.hidden ? 8 : 0) | (local.finished ? 16 : 0) | (!local.onGround && Math.abs(local.vel.y) > 1 ? 32 : 0);
+      const flags = (local.crouch ? 1 : 0) | (local.legs ? 0 : 2) | (local.alive ? 0 : 4) | (local.hidden ? 8 : 0) | (local.finished ? 16 : 0) | (local.air ? 32 : 0);
       send({ t: 's', p: [+local.pos.x.toFixed(2), +local.pos.y.toFixed(2), +local.pos.z.toFixed(2)], y: +local.yaw.toFixed(2), a: flags });
     }
   }

@@ -22,7 +22,7 @@ const MIME = {
 const server = http.createServer((req, res) => {
   let url = decodeURIComponent((req.url || '/').split('?')[0]);
   if (url === '/') url = '/index.html';
-  if (url === '/net-mode') { res.writeHead(200, { 'Content-Type': 'text/plain' }); res.end('ws'); return; }
+  if (url === '/net-mode') { res.writeHead(200, { 'Content-Type': 'text/plain', 'Access-Control-Allow-Origin': '*', 'Cache-Control': 'no-store' }); res.end('ws'); return; }
   if (!PUBLIC.some((p) => url === p || (p.endsWith('/') && url.startsWith(p)))) { res.writeHead(404); res.end('not found'); return; }
   const file = path.normalize(path.join(ROOT, url));
   if (!file.startsWith(ROOT)) { res.writeHead(404); res.end('not found'); return; }
