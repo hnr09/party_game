@@ -150,7 +150,7 @@ export class Avatar {
     if (id === 'none') return;
     const head = this.bones['DEF-head'] || this.bones[THREE.PropertyBinding.sanitizeNodeName('DEF-head')];
     if (!head) return;
-    const h = makeHat(id); h.position.set(0, 0.2 / this.model.scale.x, 0.01 / this.model.scale.x); h.scale.setScalar(1 / this.model.scale.x);
+    const h = makeHat(id); h.position.set(0, 0.2 / this.model.scale.x, 0.01 / this.model.scale.x); h.scale.setScalar(1.2 / this.model.scale.x);
     head.add(h); this.hat = h;
   }
   // 감정 표현: 움직이면 끊긴다

@@ -196,6 +196,9 @@ function ctxSfxDeath(pos, kind) {
 function nameOf(id) { return S.players.find((p) => p.id === id)?.name || (id === 'BOT' ? '자동 사수' : '?'); }
 
 function onLobby(m) {
+  S.lastLobby = m;
+  // 내 꾸미기는 내 저장값이 기준 (서버 반영이 늦거나 구버전 서버여도 바로 보이게)
+  m.players = m.players.map((p) => (p.id === S.myId ? { ...p, hat: LOOK.hat || p.hat || 'none', color: lookColor(m.players) || p.color } : p));
   S.players = m.players; S.host = m.host;
   const me = m.players.find((p) => p.id === S.myId);
   if (me) S.myColor = me.color;
@@ -231,6 +234,11 @@ function onLobby(m) {
 // 꾸미기: 저장값
 const LOOK = (() => { try { return JSON.parse(localStorage.getItem('pg_look') || '{}'); } catch { return {}; } })();
 function saveLook() { try { localStorage.setItem('pg_look', JSON.stringify(LOOK)); } catch { /* */ } }
+function lookColor(players) {
+  if (!LOOK.color) return null;
+  return players.some((p) => p.id !== S.myId && p.color === LOOK.color) ? null : LOOK.color;
+}
+function applyLookNow() { if (S.lastLobby) onLobby({ ...S.lastLobby }); }
 function sendLook() { send({ t: 'skin', hat: LOOK.hat || 'none', color: LOOK.color }); }
 function renderPickers() {
   const me = S.players.find((p) => p.id === S.myId); if (!me) return;
@@ -241,8 +249,8 @@ function renderPickers() {
 }
 const EMO_ICO = { dance: '💃', wave: '👋', talk: '💬', punch: '👊', magic: '✨', sit: '🪑' };
 $('#emotePick').innerHTML = EMOTES.map((e, i) => `<button data-e="${e.id}"><i>${EMO_ICO[e.id]}</i>${i + 1} ${e.name}</button>`).join('');
-$('#colorPick').addEventListener('click', (e) => { const b = e.target.closest('button[data-c]'); if (!b || b.classList.contains('taken')) return; LOOK.color = b.dataset.c; saveLook(); sendLook(); });
-$('#hatPick').addEventListener('click', (e) => { const b = e.target.closest('button[data-h]'); if (!b) return; LOOK.hat = b.dataset.h; saveLook(); sendLook(); });
+$('#colorPick').addEventListener('click', (e) => { const b = e.target.closest('button[data-c]'); if (!b || b.classList.contains('taken')) return; LOOK.color = b.dataset.c; saveLook(); sendLook(); applyLookNow(); });
+$('#hatPick').addEventListener('click', (e) => { const b = e.target.closest('button[data-h]'); if (!b) return; LOOK.hat = b.dataset.h; saveLook(); sendLook(); applyLookNow(); });
 $('#emotePick').addEventListener('click', (e) => { const b = e.target.closest('button[data-e]'); if (b) doEmote(b.dataset.e); });
 // 숫자키를 조작으로 쓰는 때(통제자, 조각 시험 진행 중)만 감정 표현을 막는다
 function numKeysBusy() {
