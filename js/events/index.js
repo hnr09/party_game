@@ -18,7 +18,7 @@ import collapse from './collapse.js';
 import sweeper from './sweeper.js';
 import incinerator from './incinerator.js';
 import electric from './electric.js';
-import stairs from './stairs.js';
+import parkour from './parkour.js';
 import meal from './meal.js';
 import smoke from './smoke.js';
 import train from './train.js';
@@ -32,5 +32,5 @@ import chisel from './chisel.js';
 
 export const MODULES = {
   minefield, sniper, debris, wrongway, footing, tunnel, rebound, press, filter, spine,
-  gas, warden, redlight, assembly, memory, searchlight, collapse, sweeper, incinerator, electric, stairs, meal, smoke, train, spider, sorting, scrap, crates, infection, gunsmith, chisel,
+  gas, warden, redlight, assembly, memory, searchlight, collapse, sweeper, incinerator, electric, parkour, meal, smoke, train, spider, sorting, scrap, crates, infection, gunsmith, chisel,
 };
