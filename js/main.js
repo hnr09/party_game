@@ -170,7 +170,7 @@ function onPush(m) {
     local.knock(m.d[0], m.d[1]);
     local.pushedBy = m.id; local.pushedAt = performance.now();
     S.localAvatar?.knockdown();
-  } else S.remotes.get(m.to)?.avatar.knockdown();
+  } else if (!mine) S.remotes.get(m.to)?.avatar.knockdown(); // 내가 민 사람은 이미 예측해서 넘어뜨렸다
 }
 
 // 바로 앞의 생존자를 찾아 민다
@@ -191,7 +191,13 @@ function tryShove() {
   }
   const dir = best ? best.pos.clone().sub(local.pos).setY(0).normalize() : fwd;
   // 누른 즉시 내 화면에 동작·소리 (서버 왕복을 기다리지 않음), 상대 쪽으로 몸을 돌린다
-  if (best) local.yaw = Math.atan2(dir.x, dir.z);
+  if (best) {
+    local.yaw = Math.atan2(dir.x, dir.z);
+    // 예측: 서버 왕복을 기다리지 않고 내 화면에서 바로 넘어지고 밀려나게 보여준다
+    best.avatar.knockdown();
+    best.pushPred = { dir: dir.clone(), t: 0, start: best.pos.clone() };
+    sfx.shoveHit(0.8);
+  }
   S.localAvatar?.shove(); sfx.swish(0.7);
   send({ t: 'push', to: best ? best.id : null, d: [+dir.x.toFixed(2), +dir.z.toFixed(2)] });
 }
@@ -613,6 +619,15 @@ function frame(now = performance.now()) {
       else r.pos.lerp(r.target, 1 - Math.exp(-dt * 10));
       r.speed = r.speed * 0.85 + (prev.distanceTo(r.pos) / Math.max(dt, 1e-3)) * 0.15;
       const g = r.avatar.group; g.position.copy(r.pos);
+      // 밀친 상대의 예측 위치: 0.35초 동안 밀려나는 거리만큼 덧붙였다가, 실제 위치가 따라오면 서서히 0으로
+      if (r.pushPred) {
+        const P = r.pushPred; P.t += dt;
+        // 예상 밀림 거리 - 실제로 이미 밀려난 거리 = 덧붙일 만큼 (실제 위치가 도착하면 자연히 0이 된다)
+        const want = 2.4 * Math.min(1, P.t / 0.35) * (P.t > 0.9 ? Math.max(0, 1 - (P.t - 0.9) / 0.35) : 1);
+        const done = Math.max(0, r.pos.clone().sub(P.start).dot(P.dir));
+        g.position.addScaledVector(P.dir, Math.max(0, want - done));
+        if (P.t > 1.25) r.pushPred = null;
+      }
       let dy = r.yaw - g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.rotation.y += dy * (1 - Math.exp(-dt * 10));
       g.visible = !(r.flags & 8) && (S.ev?.avatarVisible ? S.ev.avatarVisible(S.ctx, r) : true);
       if ((r.flags & 2) && !r.legsGone) { r.legsGone = true; gore.legs(r.avatar); }

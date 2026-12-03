@@ -422,9 +422,9 @@ export class Avatar {
     if (!this.dead && this.emote) this.applyEmote(dt, speed >= 0.6 || air || crouch);
     if (!this.dead && (this.shoveT >= 0 || this.staggerT >= 0)) this.overlay(dt);
     if (!this.dead) this.updateKnockdown(dt);
+    else if (this.downT >= 0) { this.downT = -1; this.model.rotation.x = 0; }
     this.handW += (this.handTarget - this.handW) * Math.min(1, dt * 14);
     if (!this.dead && this.handW > 0.01) this.applyHand(this.handW);
-    else if (this.downT >= 0) { this.downT = -1; this.model.rotation.x = 0; }
     // 잘린 부위는 애니메이션 뒤에 뼈를 0으로 줄여 숨긴다
     for (const p of this.severed) for (const bn of PARTS[p]) this.bones[bn]?.scale.setScalar(0.0001);
   }
