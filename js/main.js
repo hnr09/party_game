@@ -157,12 +157,14 @@ function onMessage(m) {
 // 밀치기 수신: 민 사람은 밀기 동작, 맞은 사람은 날아간다
 function onPush(m) {
   S.ev?.onPush?.(S.ctx, m);
-  const pusher = m.id === S.myId ? S.localAvatar : S.remotes.get(m.id)?.avatar;
-  pusher?.shove();
-  const pPos = m.id === S.myId ? local.pos : S.remotes.get(m.id)?.pos;
+  const mine = m.id === S.myId;
+  const pusher = mine ? S.localAvatar : S.remotes.get(m.id)?.avatar;
+  if (!mine) pusher?.shove(); // 내 밀치기는 누른 순간 이미 재생했다
+  const pPos = mine ? local.pos : S.remotes.get(m.id)?.pos;
   const v = pPos ? vol(world.camera.position.distanceTo(pPos)) : 0.3;
-  if (!m.to) { sfx.swish(v); return; }
-  sfx.swish(v * 0.6); setTimeout(() => sfx.shoveHit(v), 70);
+  if (!m.to) { if (!mine) sfx.swish(v); return; }
+  if (!mine) sfx.swish(v * 0.6);
+  setTimeout(() => sfx.shoveHit(v), mine ? 0 : 70);
   if (m.to === S.myId) {
     if (!local.alive || local.finished) return;
     local.knock(m.d[0], m.d[1]);
@@ -174,17 +176,23 @@ function onPush(m) {
 // 바로 앞의 생존자를 찾아 민다
 function tryShove() {
   if (local.shoveCd > 0) return;
-  local.shoveCd = 1.2;
+  local.shoveCd = 1.0;
+  // 몸이 향한 방향과 카메라가 보는 방향, 둘 중 하나의 앞쪽(좌우 약 70°)이면 밀린다
   const fwd = new THREE.Vector3(Math.sin(local.yaw), 0, Math.cos(local.yaw));
-  let best = null, bestD = 1.7;
+  const camF = new THREE.Vector3(Math.sin(rig.yaw), 0, Math.cos(rig.yaw));
+  let best = null, bestD = 2.1;
   for (const r of S.ctx.aliveRemotes()) {
     const d = r.pos.clone().sub(local.pos); d.y = 0;
     const dist = d.length();
-    if (dist > bestD || Math.abs(r.pos.y - local.pos.y) > 1.2) continue;
-    if (dist > 0.2 && fwd.dot(d.normalize()) < 0.5) continue;
+    if (dist > bestD || Math.abs(r.pos.y - local.pos.y) > 1.3) continue;
+    const n = d.clone().normalize();
+    if (dist > 0.6 && Math.max(fwd.dot(n), camF.dot(n)) < 0.35) continue;
     best = r; bestD = dist;
   }
   const dir = best ? best.pos.clone().sub(local.pos).setY(0).normalize() : fwd;
+  // 누른 즉시 내 화면에 동작·소리 (서버 왕복을 기다리지 않음), 상대 쪽으로 몸을 돌린다
+  if (best) local.yaw = Math.atan2(dir.x, dir.z);
+  S.localAvatar?.shove(); sfx.swish(0.7);
   send({ t: 'push', to: best ? best.id : null, d: [+dir.x.toFixed(2), +dir.z.toFixed(2)] });
 }
 
