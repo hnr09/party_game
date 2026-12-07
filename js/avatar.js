@@ -387,6 +387,8 @@ export class Avatar {
     this.speedS = (this.speedS ?? speedRaw) + (speedRaw - (this.speedS ?? speedRaw)) * Math.min(1, dt * 10);
     const speed = this.speedS;
     if (dead && !this.dead) this.die('generic');
+    // 죽음 표시가 풀렸는데 아직 누워 있으면 일으킨다 (새 라운드 직후 늦게 도착한 '죽음' 상태 때문에 계속 누워 보이던 문제)
+    else if (!dead && this.dead) this.revive();
     if (!legs) { this.severed.add('legL'); this.severed.add('legR'); }
     if (!this.dead) {
       this.tag.visible = !this.isLocal;
