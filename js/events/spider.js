@@ -75,11 +75,13 @@ export default {
       const seg = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.05, 0.05), mat.rust); seg.position.x = side * 0.36; seg.rotation.z = side * -0.5; leg.add(seg);
       g.add(leg); this.legs.push({ leg, side, k });
     }
-    g.position.set(0, 0.45, -HALF_Z + 0.9); world.root.add(g);
+    // 시작 자리: 기둥·랙 충돌 칸 안에 생기면 길찾기에서 갇혀 못 움직인다 → 가장 가까운 빈 칸으로
+    const [sx, sz] = this.freeSpot(0, -HALF_Z + 2.5);
+    g.position.set(sx, 0.45, sz); world.root.add(g);
     this.spider = g;
     this.tick = new THREE.PointLight(0xff2010, 0, 5); g.add(this.tick);
     // 공유 상태 (방장이 계산)
-    this.S = { x: 0, z: -HALF_Z + 0.9, latch: null, timer: 0, rest: 2 };
+    this.S = { x: sx, z: sz, latch: null, timer: 0, rest: 0.8 };
     this.vis = { x: this.S.x, z: this.S.z };
     this.speed = 3.2; this.passCd = 0; this.beepT = 0; this.sendT = 0;
   },
@@ -105,7 +107,8 @@ export default {
       // 랙 사이 통로를 따라가도록 목표에서 퍼지는 거리장(BFS)을 만들고 내리막으로 이동
       this.flowT -= dt;
       if (!this.flow || this.flowT <= 0 || this.flowTarget !== best.id) { this.flow = this.bfs(best.pos); this.flowT = 0.3; this.flowTarget = best.id; }
-      const dir = bd < 1.5 ? new THREE.Vector2(best.pos.x - S.x, best.pos.z - S.z) : this.downhill(S.x, S.z);
+      let dir = bd < 1.5 ? new THREE.Vector2(best.pos.x - S.x, best.pos.z - S.z) : this.downhill(S.x, S.z);
+      if (dir.lengthSq() < 1e-6) dir = new THREE.Vector2(best.pos.x - S.x, best.pos.z - S.z); // 길찾기가 막혀도 멈추지 않게
       const l = dir.length() || 1;
       S.x += (dir.x / l) * Math.min(bd, this.speed * dt); S.z += (dir.y / l) * Math.min(bd, this.speed * dt);
       if (bd < 0.8) { S.latch = best.id; ctx.send({ k: 'latch', id: best.id }); }
@@ -114,6 +117,19 @@ export default {
     if (this.sendT <= 0) { this.sendT = 0.1; ctx.send({ k: 'sp', x: +S.x.toFixed(2), z: +S.z.toFixed(2), l: S.latch, tm: +S.timer.toFixed(2) }); }
   },
 
+  freeSpot(x, z) {
+    const W = this.GW, H = this.GH; const [cx, cz] = this.cellOf(x, z);
+    let best = null, bd = Infinity;
+    for (let gz = 0; gz < H; gz++) for (let gx = 0; gx < W; gx++) {
+      if (this.block[gz * W + gx]) continue;
+      // 주변 칸까지 비어 있어야 끼지 않는다
+      let ok = true;
+      for (let dz = -1; dz <= 1 && ok; dz++) for (let dx = -1; dx <= 1; dx++) { const nx = gx + dx, nz = gz + dz; if (nx < 0 || nz < 0 || nx >= W || nz >= H || this.block[nz * W + nx]) { ok = false; break; } }
+      if (!ok) continue;
+      const d = (gx - cx) ** 2 + (gz - cz) ** 2; if (d < bd) { bd = d; best = [gx, gz]; }
+    }
+    return best ? [(best[0] + 0.5) * CELL - HALF_X, (best[1] + 0.5) * CELL - HALF_Z] : [x, z];
+  },
   cellOf(x, z) { return [Math.floor((x + HALF_X) / CELL), Math.floor((z + HALF_Z) / CELL)]; },
   bfs(target) {
     const W = this.GW, H = this.GH; const dist = new Int32Array(W * H).fill(-1);
