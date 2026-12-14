@@ -10,7 +10,7 @@ import { mulberry32 } from '../../shared/events.js';
 
 const EYE_POS = new THREE.Vector3(0, 6.13, 45.6);   // 저격수가 서는 곳 (발)
 const HIDE = { x: 13.4, z0: -4.6, z1: -0.85 };
-const PHASE = { hide: 5, shoot: 11 };              // 한 사이클 = 가림막 5초 + 저격 11초
+const PHASE = { hide: 6, shoot: 20 };              // 한 턴 = 가림막 6초 → 저격(3발을 다 쏘면 바로 다음 저격수로)
 const CYCLE = PHASE.hide + PHASE.shoot;
 const SHOTS = 3, BOLT = 1.35, HP = 100;
 const ZOOMS = [[35, '2x'], [14, '5x'], [7, '10x']]; // [시야각, 표시]
@@ -419,7 +419,7 @@ export default {
     this.aimD = new THREE.Vector3(0, -0.12, -1).normalize(); this.aimGoal = this.aimD.clone();
     this.eye = EYE_POS.clone().add(new THREE.Vector3(0, 1.63, 0));
 
-    this.hp = HP; this.used = {}; this.seen = {}; this.bolt = 0; this.aimT = 0; this.cycle = -1; this.inited = false; this.zi = 1;
+    this.hp = HP; this.used = {}; this.seen = {}; this.bolt = 0; this.aimT = 0; this.cycle = -1; this.inited = false; this.zi = 1; this.ended = false;
     this.bot = { plan: 0, aimAt: null, track: 0, cd: 0 };
   },
 
@@ -430,8 +430,8 @@ export default {
 
   phase(t) {
     if (t < 0) return { name: 'intro', cyc: 0, left: -t };
-    const cyc = Math.floor(t / CYCLE); const u = t - cyc * CYCLE;
-    return u < PHASE.hide ? { name: 'hide', cyc, left: PHASE.hide - u } : { name: 'shoot', cyc, left: CYCLE - u };
+    // 가림막은 턴마다 한 번뿐
+    return t < PHASE.hide ? { name: 'hide', cyc: 0, left: PHASE.hide - t } : { name: 'shoot', cyc: 0, left: Math.max(0, CYCLE - t) };
   },
 
   // 숨는 사람: 바리케이드 뒤에서 감시탑 쪽을 보는 고정 시점 (좌우로만 따라감)
@@ -490,7 +490,6 @@ export default {
     this.veilA += (want - this.veilA) * Math.min(1, dt * 5);
     this.veil.visible = this.veilA > 0.02;
     this.veil.material.opacity = 0.92 * this.veilA * (0.9 + Math.sin(t * 6) * 0.06);
-    if (ph.cyc !== this.cycle && ph.name !== 'intro') { this.cycle = ph.cyc; if (t > 0.5) ctx.center(`${ph.cyc + 1}번째 가림막 — 다시 숨어라`, 1.6); }
 
     if (ctx.role === 'sniper') {
       cam.forceFirst = true;
@@ -508,7 +507,7 @@ export default {
       this.bolt = Math.max(0, this.bolt - dt);
       const left = SHOTS - (this.used[ph.cyc] || 0);
       if (ph.name === 'shoot') {
-        ctx.meter(left <= 0 ? `탄 소진 — 다음 가림막까지 ${Math.ceil(ph.left)}초` : this.bolt > 0 ? `노리쇠 당기는 중… (남은 탄 ${left})` : `발사 가능 · 남은 탄 ${left}/${SHOTS}`,
+        ctx.meter(left <= 0 ? '탄 소진 — 곧 다음 저격수' : this.bolt > 0 ? `노리쇠 당기는 중… (남은 탄 ${left})` : `발사 가능 · 남은 탄 ${left}/${SHOTS}`,
           left <= 0 ? 0 : 1 - this.bolt / BOLT, this.bolt > 0 || left <= 0 ? '#8d7f63' : '#b3392f');
         ctx.status(`저격 ${Math.ceil(ph.left)}초${zoom ? ` · 조준경 ${ZOOMS[this.zi][1]}` : ' · 우클릭/Z 조준경'}`, '#e0d6c8');
       } else ctx.status(ph.name === 'hide' ? `가림막 — 숨는 중 ${Math.ceil(ph.left)}초` : '곧 시작', '#e0d6c8');
@@ -601,6 +600,8 @@ export default {
     if (d.k === 'aim') { this.aimGoal.set(...d.d).normalize(); return; }
     if (d.k !== 'shot') return;
     this.seen[d.c] = (this.seen[d.c] || 0) + 1;
+    // 3발을 다 쏘면 턴 종료 → 다음 저격수 (쏜 사람, BOT이면 방장이 알림)
+    if (this.seen[d.c] >= SHOTS && !this.ended && (msg.id === ctx.myId && (ctx.role === 'sniper' || d.bot))) { this.ended = true; ctx.endEarly?.(); }
     const o = new THREE.Vector3(...d.o); const e = new THREE.Vector3(...d.e); const D = new THREE.Vector3(...d.d);
     const mz = o.clone().add(new THREE.Vector3(0, -0.2, 0)).addScaledVector(D, 0.8);
     if (ctx.role !== 'sniper') { ctx.fx.flash(mz, 0xffc070, 80); ctx.sfx.sniper(0.7); }

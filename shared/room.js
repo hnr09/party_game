@@ -80,6 +80,14 @@ export class Room {
           this.startMatch(Number(msg.rounds) || 8, Array.isArray(msg.events) ? msg.events : null);
         }
         break;
+      case 'endEarly': {
+        // 저격수가 탄을 다 쏨 → 잠깐 결과를 보여 주고 턴 종료 (BOT 저격수면 방장이 알림)
+        const r = this.round;
+        if (r && !r.ended && !r.early && r.meta.earlyEnd && (r.status[me.id] === 'special' || (me.id === this.host && Object.values(r.roles).includes('BOT')))) {
+          r.early = true; this.later(2500, () => this.endRound());
+        }
+        break;
+      }
       case 'dead': {
         const r = this.round;
         if (r && !r.ended && r.status[me.id] === 'alive') {

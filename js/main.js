@@ -300,6 +300,7 @@ function makeCtx(m, module) {
     send: (d) => send({ t: 'ev', d }),
     kill: (cause, killer, opts) => killLocal(cause, killer, opts),
     finish: () => finishLocal(),
+    endEarly: () => send({ t: 'endEarly' }), // 종목이 일찍 끝남을 알림 (earlyEnd 종목만)
     center, feed, meter,
     status: (text, color = '#c9c1b4') => { const el = $('#evStatus'); el.classList.remove('hidden'); el.textContent = text; el.style.color = color; statusTouched = true; },
     vol: (p) => vol(world.camera.position.distanceTo(p)),
