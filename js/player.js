@@ -55,10 +55,10 @@ export class Input {
   get action() { return this.down('KeyE') || this.down('Enter') || this.down('Space') || this.mouse.has(0) || this.down('Fire'); }
   get actionHit() { return this.hit('KeyE') || this.hit('Enter') || this.hit('Space') || this.clicked.has(0) || this.hit('Fire'); }
   get sprint() { return this.down('ShiftLeft') || this.down('ShiftRight') || this.down('Sprint'); }
-  get crouch() { return this.down('KeyC') || this.down('ControlLeft'); }
+  get crouch() { return this.down('KeyK') || this.down('ControlLeft'); }
   get jump() { return this.down('Space'); }
   // 밀치기: F · 좌클릭 · 터치 버튼
-  get shove() { return this.hit('KeyF') || this.clicked.has(0) || this.hit('Shove'); }
+  get shove() { return this.hit('KeyJ') || this.clicked.has(0) || this.hit('Shove'); }
   endFrame() { this.pressed.clear(); this.clicked.clear(); this.dx = this.dy = this.wheel = 0; }
 }
 
@@ -82,6 +82,7 @@ export class LocalPlayer {
     this.speedMul = 1; this.moving = 0; this.lastJump = 0; this.special = false;
     this.stun = 0; this.shoveCd = 0; this.pushedBy = null; this.pushedAt = -99; this.seated = false; this.hand = 0;
     this.sinceGround = 0; this.jumpBuffer = 0; this.air = false; this.jumpedAt = -1;
+    this.prone = false; this.allowProne = false;
   }
   // 밀치기에 맞음: 수평 방향(dx,dz)으로 날아간다
   knock(dx, dz, power = 9) {
@@ -91,7 +92,7 @@ export class LocalPlayer {
     this.vel.y = Math.max(this.vel.y, 4.2); this.onGround = false; this.sinceGround = 1;
     this.stun = 0.95; // 넘어졌다 일어나는 동안 조작 불가
   }
-  get height() { return !this.legs ? PLAYER.crawlHeight : this.crouch ? PLAYER.crouchHeight : PLAYER.height; }
+  get height() { return !this.legs || this.prone ? PLAYER.crawlHeight : this.crouch ? PLAYER.crouchHeight : PLAYER.height; }
   get head() { return new THREE.Vector3(this.pos.x, this.pos.y + this.height - 0.12, this.pos.z); }
 
   aabb(out = tmpBox, h = this.height) {
@@ -119,6 +120,12 @@ export class LocalPlayer {
 
     let fx = 0, fz = 0, len = 0;
     if (!this.frozen) { const a = input.axis(); fx = a.x; fz = a.y; len = a.len; }
+    // 엎드리기 (X 토글, 허용된 종목만): 점프나 숙이기를 누르면 일어난다
+    if (this.allowProne && !this.frozen && this.legs && (input.hit('KeyX') || input.hit('Prone'))) {
+      if (!this.prone) this.prone = true;
+      else if (!this.overlaps(world, PLAYER.crouchHeight)) this.prone = false;
+    }
+    if (this.prone && (!this.allowProne || input.hit('Space') || input.hit('KeyK') || input.hit('ControlLeft')) && !this.overlaps(world, PLAYER.crouchHeight)) { this.prone = false; this.jumpBuffer = -1; input.pressed.delete('Space'); }
     const wantCrouch = !this.frozen && input.crouch;
     if (wantCrouch) this.crouch = true;
     else if (this.crouch) {
@@ -129,9 +136,9 @@ export class LocalPlayer {
     const right = new THREE.Vector3(-forward.z, 0, forward.x);
     const wish = new THREE.Vector3();
     if (len > 0.05) wish.addScaledVector(forward, fz).addScaledVector(right, fx);
-    const sprinting = input.sprint && len > 0.05 && this.legs && !this.crouch && this.stamina > 0.05;
+    const sprinting = input.sprint && len > 0.05 && this.legs && !this.crouch && !this.prone && this.stamina > 0.05;
     this.stamina = THREE.MathUtils.clamp(this.stamina + (sprinting ? -0.28 : 0.16) * dt, 0, 1);
-    let speed = !this.legs ? PLAYER.crawlSpeed : this.crouch ? PLAYER.crouchSpeed : sprinting ? PLAYER.sprint : PLAYER.walk;
+    let speed = !this.legs || this.prone ? PLAYER.crawlSpeed : this.crouch ? PLAYER.crouchSpeed : sprinting ? PLAYER.sprint : PLAYER.walk;
     speed *= this.speedMul;
     // 밀려서 경직된 동안은 거의 조작이 안 된다
     this.stun = Math.max(0, this.stun - dt); this.shoveCd = Math.max(0, this.shoveCd - dt);
@@ -148,7 +155,7 @@ export class LocalPlayer {
 
     // 점프: 입력 버퍼(착지 직전에 눌러도 됨) + 코요테 타임(발판 끝에서 살짝 늦게 눌러도 됨)
     if (input.hit('Space')) this.jumpBuffer = 0.14; else this.jumpBuffer -= dt;
-    const canJump = (this.onGround || this.sinceGround < 0.1) && this.vel.y <= 0.5 && this.legs && !this.crouch && !this.frozen && this.stun <= 0;
+    const canJump = (this.onGround || this.sinceGround < 0.1) && this.vel.y <= 0.5 && this.legs && !this.crouch && !this.prone && !this.frozen && this.stun <= 0;
     if (this.jumpBuffer > 0 && canJump) {
       this.vel.y = PLAYER.jump; this.onGround = false; this.jumpBuffer = 0; this.sinceGround = 1; this.jumpedAt = performance.now();
     }
@@ -221,7 +228,7 @@ export class CameraRig {
     this.ray = new THREE.Ray();
   }
   look(input, dt = 0.016, sens = 0.0022) {
-    const k = this.zoom ? 0.22 : 1;
+    const k = this.zoom ? 0.22 * (this.zoomFov || 14) / 14 : 1;
     this.yaw -= input.dx * sens * k; this.pitch -= input.dy * sens * k;
     // 방향키(또는 Q/E)로 시점 회전 — 마우스 없이도 플레이 가능
     let kx = 0, ky = 0;
@@ -262,7 +269,7 @@ export class CameraRig {
       this.freePos.copy(this.cam.position);
       return;
     }
-    const fov = this.zoom ? 14 : 70;
+    const fov = this.zoom ? (this.zoomFov || 14) : 70;
     if (Math.abs(this.cam.fov - fov) > 0.1) { this.cam.fov += (fov - this.cam.fov) * Math.min(1, dt * 14); this.cam.updateProjectionMatrix(); }
     const d = this.dir();
     if (this.mode === 'free') {

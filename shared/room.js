@@ -157,7 +157,7 @@ export class Room {
     this.rot = null;
     if (meta.rotate && ids.length >= 2) {
       const n = ids.length;
-      this.rot = { meta, order: ids, turns: shuffle([...ids]), k: 0, acc: {}, kills: {}, dur: Math.max(36, Math.min(60, 68 - 4 * n)) };
+      this.rot = { meta, order: ids, turns: shuffle([...ids]), k: 0, acc: {}, kills: {}, dur: meta.turnDur || Math.max(36, Math.min(60, 68 - 4 * n)) };
       return this.startTurn();
     }
     const roles = {};

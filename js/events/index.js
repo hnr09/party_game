@@ -29,8 +29,9 @@ import crates from './crates.js';
 import infection from './infection.js';
 import gunsmith from './gunsmith.js';
 import chisel from './chisel.js';
+import barricade from './barricade.js';
 
 export const MODULES = {
   minefield, sniper, debris, wrongway, footing, tunnel, rebound, press, filter, spine,
-  gas, warden, redlight, assembly, memory, searchlight, collapse, sweeper, incinerator, electric, parkour, meal, smoke, train, spider, sorting, scrap, crates, infection, gunsmith, chisel,
+  gas, warden, redlight, assembly, memory, searchlight, collapse, sweeper, incinerator, electric, parkour, meal, smoke, train, spider, sorting, scrap, crates, infection, gunsmith, chisel, barricade,
 };

@@ -337,9 +337,10 @@ function loadMap(module, m) {
   if (module.view === 'top' && world.scene.fog) world.scene.fog.density *= 0.3;
   local.reset();
   local.special = !!S.ctx.role;
+  local.allowProne = !!module.allowProne;
   const sp = module.spawn(S.ctx, S.ctx.index, S.ctx.count);
   local.pos.set(...sp.pos); local.yaw = sp.yaw ?? 0;
-  rig.yaw = sp.yaw ?? 0; rig.pitch = -0.6; rig.mode = 'third'; rig.forceFirst = false; rig.zoom = false; rig.fixed = null; rig.fixedInit = false;
+  rig.yaw = sp.yaw ?? 0; rig.pitch = -0.6; rig.mode = 'third'; rig.forceFirst = false; rig.zoom = false; rig.zoomFov = null; rig.fixed = null; rig.fixedInit = false;
   S.spectate = false;
   for (const r of S.remotes.values()) { r.alive = true; r.seen = false; }
 }
@@ -358,8 +359,8 @@ function startRound(m) {
   intro.querySelector('.ev-desc').textContent = meta.desc;
   const roleText = { sniper: '당신은 저격수다. 좌클릭 사격 · 우클릭 조준경. 아무도 통로에 닿지 못하게 하라.',
     warden: '당신은 통제자다. 1~6 키로 구역 함정을 작동하라. 정체를 들키지 마라.' };
-  const botText = m.roles?.sniper === 'BOT' ? '초소에는 자동 사수가 있다.' : m.roles?.warden === 'BOT' ? '통제실은 자동으로 작동한다.' : '';
-  intro.querySelector('.ev-role').textContent = S.ctx.role ? roleText[S.ctx.role] : (m.roles?.sniper && m.roles.sniper !== 'BOT'
+  const botText = m.roles?.sniper === 'BOT' ? (S.ev.botText || '초소에는 자동 사수가 있다.') : m.roles?.warden === 'BOT' ? '통제실은 자동으로 작동한다.' : '';
+  intro.querySelector('.ev-role').textContent = S.ctx.role ? (S.ev.roleText?.[S.ctx.role] || roleText[S.ctx.role]) : (m.roles?.sniper && m.roles.sniper !== 'BOT'
     ? `${m.turns ? `[${m.turn}/${m.turns}번째 저격수] ` : '저격수: '}${nameOf(m.roles.sniper)}` : botText);
   if (m.turn > 1) intro.querySelector('.ev-name').textContent = `${meta.name} — 교대`;
   $('#hud').classList.remove('hidden');
@@ -548,7 +549,7 @@ function frame(now = performance.now()) {
     rig.top = !S.spectate && S.ev.view === 'top' ? { dist: 14, pitch: -0.98, yaw: 0, fov: 55, ...(S.ev.topView || {}) } : null;
     // 접속 전 시작 화면에서는 배경 카메라를 고정 (Ctrl·WASD·방향키로 움직이지 않게)
     rig.locked = S.phase === 'join';
-    if (!rig.locked && !rig.top && !(S.ev.camera && !S.spectate)) rig.look(input, dt);
+    if (!rig.locked && !rig.top && !(S.ev.camera && !S.spectate && !S.ev.freeLook?.(ctx))) rig.look(input, dt);
     if (S.spectate) {
       if (input.hit('KeyF') || input.hit('Free')) rig.mode = rig.mode === 'free' ? 'third' : 'free';
       if (input.clicked.has(0) || input.hit('KeyN') || input.hit('Next')) S.followIdx++;
@@ -587,7 +588,7 @@ function frame(now = performance.now()) {
     $('#crosshair').classList.toggle('hidden', !rig.isFirst || S.spectate);
     if (S.spectate) rig.forceFirst = false;
     const tm = `${S.spectate}|${ctx.role}|${!!S.ev.useAction}|${!!S.ev.useNums}|${S.round?.eventId}`;
-    if (tm !== S.touchKey) { S.touchKey = tm; touchMode({ spectate: S.spectate, sniper: ctx.role === 'sniper', warden: ctx.role === 'warden' || !!S.ev.useNums, action: !!S.ev.useAction }); }
+    if (tm !== S.touchKey) { S.touchKey = tm; touchMode({ spectate: S.spectate, sniper: ctx.role === 'sniper', warden: ctx.role === 'warden' || !!S.ev.useNums, action: !!S.ev.useAction, prone: !!S.ev.allowProne }); }
 
     // 로컬 아바타
     if (S.localAvatar) {
@@ -595,7 +596,7 @@ function frame(now = performance.now()) {
       a.group.position.copy(local.pos); a.group.rotation.y = local.yaw;
       a.group.visible = !local.hidden && !(S.ev.hideSelf && !S.spectate && local.alive) && (!rig.isFirst || !local.alive || S.spectate);
       if (!local.legs && !S.legsGone) { S.legsGone = true; gore.legs(a); }
-      a.animate(dt, local.moving, { crouch: local.crouch, legs: local.legs, dead: !local.alive, air: local.air && local.alive, seated: !!local.seated });
+      a.animate(dt, local.moving, { crouch: local.crouch, legs: local.legs, dead: !local.alive, air: local.air && local.alive, seated: !!local.seated, prone: !!local.prone });
       a.handToMouth(local.hand || 0);
     }
     // 내 표시
@@ -631,7 +632,7 @@ function frame(now = performance.now()) {
       let dy = r.yaw - g.rotation.y; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); g.rotation.y += dy * (1 - Math.exp(-dt * 10));
       g.visible = !(r.flags & 8) && (S.ev?.avatarVisible ? S.ev.avatarVisible(S.ctx, r) : true);
       if ((r.flags & 2) && !r.legsGone) { r.legsGone = true; gore.legs(r.avatar); }
-      r.avatar.animate(dt, r.speed, { crouch: !!(r.flags & 1), legs: !(r.flags & 2), dead: !!(r.flags & 4) || !r.alive, air: !!(r.flags & 32), seated: !!(r.flags & 64) });
+      r.avatar.animate(dt, r.speed, { crouch: !!(r.flags & 1), legs: !(r.flags & 2), dead: !!(r.flags & 4) || !r.alive, air: !!(r.flags & 32), seated: !!(r.flags & 64), prone: !!(r.flags & 256) });
       r.avatar.handToMouth(r.flags & 128 ? 1 : 0);
       if (S.ev?.hideTags) r.avatar.tag.visible = false;
     }
@@ -639,7 +640,7 @@ function frame(now = performance.now()) {
     S.sendTimer -= dt;
     if (S.sendTimer <= 0 && S.myId) {
       S.sendTimer = 1 / 15;
-      const flags = (local.crouch ? 1 : 0) | (local.legs ? 0 : 2) | (local.alive ? 0 : 4) | (local.hidden ? 8 : 0) | (local.finished ? 16 : 0) | (local.air ? 32 : 0) | (local.seated ? 64 : 0) | ((local.hand || 0) > 0.5 ? 128 : 0);
+      const flags = (local.crouch ? 1 : 0) | (local.legs ? 0 : 2) | (local.alive ? 0 : 4) | (local.hidden ? 8 : 0) | (local.finished ? 16 : 0) | (local.air ? 32 : 0) | (local.seated ? 64 : 0) | ((local.hand || 0) > 0.5 ? 128 : 0) | (local.prone ? 256 : 0);
       send({ t: 's', p: [+local.pos.x.toFixed(2), +local.pos.y.toFixed(2), +local.pos.z.toFixed(2)], y: +local.yaw.toFixed(2), a: flags });
     }
   }

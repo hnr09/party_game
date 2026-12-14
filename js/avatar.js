@@ -382,7 +382,7 @@ export class Avatar {
     this.play('Death01', 0.12, kind === 'shot' || kind === 'head' ? 1.4 : 1);
   }
 
-  animate(dt, speedRaw, { crouch = false, legs = true, dead = false, air = false, seated = false } = {}) {
+  animate(dt, speedRaw, { crouch = false, legs = true, dead = false, air = false, seated = false, prone = false } = {}) {
     if (!this.ready) return;
     this.speedS = (this.speedS ?? speedRaw) + (speedRaw - (this.speedS ?? speedRaw)) * Math.min(1, dt * 10);
     const speed = this.speedS;
@@ -393,12 +393,14 @@ export class Avatar {
     if (!this.dead) {
       this.tag.visible = !this.isLocal;
       // 움직이거나 점프·숙이기를 하면 감정 표현은 바로 끝난다
-      if (this.emote && (seated || !legs || speed >= 0.6 || air || crouch)) { const wasClip = !!this.emote.clip; this.stopEmote(); if (wasClip) this.restartNext = true; }
+      if (this.emote && (seated || !legs || prone || speed >= 0.6 || air || crouch)) { const wasClip = !!this.emote.clip; this.stopEmote(); if (wasClip) this.restartNext = true; }
       // 클립 감정 표현: 서 있으면 전신, 움직이면 상체만 덧씌움
       if (this.emote?.clip && this.emoteClip(dt, speed >= 0.6 || air || crouch)) { /* 전신 감정 표현 */ }
       else if (this.gestureT > 0) { this.gestureT -= dt; this.wasAir = air; }
       else if (seated && legs) { this.play('Sitting_Idle_Loop', 0.3); this.model.position.y = 0; }
       else if (!legs) { this.play('Swim_Fwd_Loop', 0.25, Math.max(0.4, speed / 1.6)); this.model.position.y = -0.55; }
+      // 엎드리기: 기어가는 동작, 멈추면 거의 정지
+      else if (prone) { this.play('Swim_Fwd_Loop', 0.3, speed > 0.3 ? Math.max(0.5, speed / 1.6) : 0.06); this.model.position.y = -0.55; this.wasAir = false; }
       else {
         this.model.position.y = 0;
         // 점프: 도약 → 공중 루프 → 짧은 착지 (이동 중이면 착지 동작은 생략하고 바로 달리기)

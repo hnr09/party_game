@@ -174,6 +174,7 @@ body.touch #feed div { font-size: 12px; }
 #tbtns .b-left { right: 100px; bottom: 4px; }
 #tbtns .b-up { right: 8px; bottom: 102px; }
 #tbtns .b-diag { right: 84px; bottom: 84px; }
+#tbtns .b-prone { right: 172px; bottom: 4px; }
 #tbtns .fire { box-shadow: 0 0 22px rgba(224,74,47,0.55), 0 6px 16px rgba(0,0,0,0.5); }
 #menuBtn { position: absolute; left: max(12px, env(safe-area-inset-left)); top: max(12px, env(safe-area-inset-top)); width: 46px; height: 46px; margin: 0; padding: 0;
   pointer-events: auto; font-size: 20px; letter-spacing: 0; border-radius: 12px;
